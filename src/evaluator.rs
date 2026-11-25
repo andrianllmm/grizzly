@@ -5,6 +5,7 @@ use crate::callable::Callable;
 use crate::environment::Environment;
 use crate::function::Function;
 use crate::native::Native;
+use crate::table::{Table, TableError};
 use crate::token::{Token, TokenType};
 use crate::value::Value;
 use std::cell::RefCell;
@@ -67,6 +68,8 @@ pub enum RuntimeErrorKind {
     DuplicateArgument,
     /// A required parameter left out of a call with named arguments, e.g. `f(b: 1)`.
     MissingArgument(String),
+    /// A table literal that couldn't be built, e.g. a list in a cell.
+    InvalidTable(TableError),
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
 }
@@ -110,6 +113,7 @@ impl Display for RuntimeError {
                 format!("Duplicate argument '{}'", self.token.lexeme())
             }
             RuntimeErrorKind::MissingArgument(name) => format!("Missing argument '{}'", name),
+            RuntimeErrorKind::InvalidTable(error) => error.to_string(),
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
@@ -502,6 +506,28 @@ impl Interpreter {
                     .map(|element| self.evaluate(element))
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(Value::List(Rc::new(values)))
+            }
+            Expr::Table {
+                keyword,
+                columns,
+                rows,
+            } => {
+                // Rows run top to bottom, left to right, then flip into columns.
+                // A row longer than the header grows a column, so `Table::new`
+                // rejects a ragged row instead of `zip` dropping its cells.
+                let mut cells: Vec<Vec<Value>> = vec![Vec::new(); columns.len()];
+                for row in rows {
+                    if row.len() > cells.len() {
+                        cells.resize_with(row.len(), Vec::new);
+                    }
+                    for (column, cell) in cells.iter_mut().zip(row) {
+                        column.push(self.evaluate(cell)?);
+                    }
+                }
+                let cells = cells.into_iter().map(Rc::new).collect();
+                Table::new(columns.clone(), cells)
+                    .map(|table| Value::Table(Rc::new(table)))
+                    .map_err(|e| RuntimeError::new(keyword, RuntimeErrorKind::InvalidTable(e)))
             }
             // Captures the environment the lambda is created in, not the one
             // it's later called from, which makes scope lexical.
