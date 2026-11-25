@@ -733,6 +733,7 @@ fn is_truthy(val: &Value) -> bool {
         Value::Bool(b) => *b,
         Value::Str(s) => !s.is_empty(),
         Value::List(elements) => !elements.is_empty(),
+        Value::Table(table) => !table.is_empty(),
         Value::Native(_) | Value::Function(_) => true,
     }
 }
@@ -742,8 +743,13 @@ fn is_truthy(val: &Value) -> bool {
 /// element by element by this same rule, so `[1] == [1.0]`.
 fn is_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
-        (Value::List(l), Value::List(r)) => {
-            l.len() == r.len() && l.iter().zip(r.iter()).all(|(l, r)| is_equal(l, r))
+        (Value::List(l), Value::List(r)) => slices_equal(l, r),
+        (Value::Table(l), Value::Table(r)) => {
+            l.names() == r.names()
+                && l.columns()
+                    .iter()
+                    .zip(r.columns())
+                    .all(|(l, r)| slices_equal(l, r))
         }
         _ => match numbers(left, right) {
             Some(Numbers::Ints(n, m)) => n == m,
@@ -751,4 +757,9 @@ fn is_equal(left: &Value, right: &Value) -> bool {
             None => left == right,
         },
     }
+}
+
+/// Equal lengths and pairwise-equal elements.
+fn slices_equal(left: &[Value], right: &[Value]) -> bool {
+    left.len() == right.len() && left.iter().zip(right).all(|(l, r)| is_equal(l, r))
 }
