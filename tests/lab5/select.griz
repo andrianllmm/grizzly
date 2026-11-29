@@ -1,0 +1,8 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(select(t, salary, name));   # expect: salary | name
+                                   # expect: -------+-----
+                                   # expect: 60000  | Ana
+                                   # expect: 40000  | Bo
+                                   # expect: 55000  | Cy
+print(select(t, name, dept, salary) == t);   # expect: true
+print(length(t));                            # expect: 3
