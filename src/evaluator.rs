@@ -723,6 +723,9 @@ impl Interpreter {
 
                 Ok(new_val)
             }
+            Expr::IfThen { condition: _, then_branch: _, else_branch: _ } => {
+                todo!("implement ifthen arm")
+            }
         }
     }
 }
