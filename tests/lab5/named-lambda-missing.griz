@@ -1,0 +1,2 @@
+f = (a, b) -> a;
+f(b: 1);  # expect runtime error: Missing argument 'a'

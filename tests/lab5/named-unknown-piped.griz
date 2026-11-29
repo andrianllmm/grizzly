@@ -1,0 +1,1 @@
+[1] |> append(value: 2);  # expect runtime error: Unknown argument 'value'

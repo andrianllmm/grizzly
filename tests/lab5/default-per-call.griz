@@ -1,0 +1,6 @@
+n = 0;
+next = (id = (n += 1)) -> id;
+print(next());   # expect: 1
+print(next());   # expect: 2
+print(next(9));  # expect: 9
+print(n);        # expect: 2

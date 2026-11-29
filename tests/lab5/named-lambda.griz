@@ -1,0 +1,6 @@
+sub = (a, b) -> a - b;
+print(sub(5, 2));        # expect: 3
+print(sub(a: 5, b: 2));  # expect: 3
+print(sub(b: 2, a: 5));  # expect: 3
+print(sub(5, b: 2));     # expect: 3
+print(5 |> sub(b: 2));   # expect: 3

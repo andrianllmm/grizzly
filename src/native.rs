@@ -44,10 +44,9 @@ impl Native {
             Native::Append => "append",
         }
     }
-}
 
-impl Callable for Native {
-    fn arity(&self) -> usize {
+    /// How many arguments a call must pass.
+    pub fn arity(&self) -> usize {
         match self {
             Native::Append => 2,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
@@ -55,14 +54,20 @@ impl Callable for Native {
             }
         }
     }
+}
 
+impl Callable for Native {
     /// Runs host code. Errors point at `paren`, the call site.
     fn call(
         &self,
         interpreter: &mut Interpreter,
         paren: &Token,
-        arguments: Vec<Value>,
+        arguments: Vec<Option<Value>>,
     ) -> Result<Value, RuntimeError> {
+        let arguments: Vec<Value> = arguments
+            .into_iter()
+            .map(|argument| argument.expect("natives have no defaults"))
+            .collect();
         let error = |kind| RuntimeError::new(paren, kind);
         let argument = &arguments[0];
         match self {

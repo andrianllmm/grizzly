@@ -1,0 +1,2 @@
+f = (a, b = missing) -> a;
+f(1);  # expect runtime error: Undefined variable 'missing'

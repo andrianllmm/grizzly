@@ -1,0 +1,1 @@
+add_col(t, bonus: salary * 0.1);

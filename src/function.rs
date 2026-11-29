@@ -20,10 +20,6 @@ pub struct Function {
 }
 
 impl Callable for Function {
-    fn arity(&self) -> usize {
-        self.lambda.params.len()
-    }
-
     /// Runs the body in a fresh environment whose parent is the captured one,
     /// not the caller's, so names in the body mean what they meant where the
     /// lambda was written.
@@ -31,13 +27,25 @@ impl Callable for Function {
         &self,
         interpreter: &mut Interpreter,
         _paren: &Token,
-        arguments: Vec<Value>,
+        arguments: Vec<Option<Value>>,
     ) -> Result<Value, RuntimeError> {
         // Fresh per call, so locals never carry over between calls and
         // recursive calls each get their own parameters.
-        let mut environment = Environment::with_enclosing(Rc::clone(&self.closure));
+        let environment = Rc::new(RefCell::new(Environment::with_enclosing(Rc::clone(
+            &self.closure,
+        ))));
         for (param, argument) in self.lambda.params.iter().zip(arguments) {
-            environment.define(param.lexeme(), argument);
+            let value = match (argument, &param.default) {
+                (Some(value), _) => value,
+                // Evaluated now, in the call's environment, so it sees the
+                // parameters before it and is fresh for every call.
+                (None, Some(default)) => interpreter
+                    .with_environment(Rc::clone(&environment), |interpreter| {
+                        interpreter.evaluate(default)
+                    })?,
+                (None, None) => unreachable!("the call path fills required parameters"),
+            };
+            environment.borrow_mut().define(param.name.lexeme(), value);
         }
 
         match &self.lambda.body {
@@ -46,7 +54,7 @@ impl Callable for Function {
             }
             // Without `return`, a block body produces `null`.
             LambdaBody::Block(statements) => interpreter
-                .execute_block(statements, environment)
+                .execute_block_in(statements, environment)
                 .map(|()| Value::Null),
         }
     }

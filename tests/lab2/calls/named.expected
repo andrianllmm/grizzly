@@ -1,0 +1,1 @@
+(call add_col t (named bonus (* salary 0.1)))
