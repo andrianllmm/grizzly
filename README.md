@@ -187,7 +187,9 @@ assignment  → IDENTIFIER ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" ) assignment
 
 lambda      → ( IDENTIFIER | "(" parameters? ")" ) "->" ( expression | block )
 
-parameters  → IDENTIFIER ( "," IDENTIFIER )*
+parameters  → parameter ( "," parameter )*
+
+parameter   → IDENTIFIER ( "=" expression )?
 
 pipe        → logicOr ( "|>" logicOr )*
 
@@ -251,7 +253,7 @@ row         → expression ( "|" expression )*
 - Named arguments print as: `(named bonus (* salary 0.1))`, e.g. `(call add_col t (named bonus (* salary 0.1)))`
 - Tables print as: `(table (name dept) ("Ana" "eng") ("Bo" "ops"))`, the header first, then one parenthesized list per row
 - Blocks print as: `(block <stmt>...)`, or `(block)` when empty
-- Lambdas print as: `(lambda (a b) (+ a b))`, or `(lambda () (block ...))` with a block body
+- Lambdas print as: `(lambda (a b) (+ a b))`, or `(lambda () (block ...))` with a block body. A parameter with a default prints as `(= b 1)`: `(lambda (a (= b 1)) (+ a b))`
 - `if` prints as: `(if <cond> <then>)`, or `(if <cond> <then> <else>)`. An `else if` nests as the else branch: `(if a (block) (if b (block)))`
 - `while` prints as: `(while <cond> <block>)`. Nesting appears inside `<block>`: `(while cond (block (while cond (block)))`
 - `for` prints as: `(for x <list> <block>)`, e.g. `(for x (list 1 2) (block (call print x)))`
@@ -275,6 +277,7 @@ row         → expression ( "|" expression )*
 - A trailing comma in a call or list, e.g. `[1, ]`, is `Missing expression`, a syntax error (exit 65).
 - A `for` needs a name and then `in`, so `for 1 in xs { }` is `Missing loop variable` and `for x [1] { }` is `Missing 'in'`, syntax errors (exit 65).
 - A lambda parameter must be an identifier, so `(1) -> 1;` and `(a, ) -> 1;` are `Missing parameter name`, a syntax error (exit 65).
+- Once a parameter has a default, every later one needs one too: `(a = 1, b) -> a;` is `Required parameter after optional one`, a syntax error (exit 65). The paren-less form `x -> ...` takes no default.
 - A lexical error stops the run before parsing, so syntax errors in that file go unreported.
 - A positional argument after a named one, e.g. `f(a: 1, 2)`, is `Positional argument after named one`, a syntax error (exit 65).
 - A table header cell must be an identifier, so `table [ "a" | b ]` and `table [ ]` are `Missing column name`, a syntax error (exit 65). A repeated header name is `Duplicate column 'a'`, a syntax error (exit 65).
@@ -417,13 +420,14 @@ Operands are evaluated left to right, and both are evaluated before the operator
 - Functions: created only as lambdas with `->` and named by assigning them, e.g. `tax = (amount, rate) -> amount * rate;`. There's no separate declaration form. A function is a value like any other, so it can be passed, returned, and stored
 - Bodies: `x -> expr` produces `expr`. A block body `x -> { ... }` produces its value with `return`, which exits the function from inside any loop or `if`
 - Function with no return statement produces: `null`
-- Calls: arguments are evaluated left to right at the call site, then bound as parameters in a fresh environment for that call
+- Calls: arguments are checked against the parameters, evaluated left to right at the call site, then bound as parameters in a fresh environment for that call. Positional arguments fill parameters in order, and named ones match by name: with `sub = (a, b) -> a - b;`, `sub(b: 2, a: 5)` is `3`
+- Defaults: `(name, greeting = "hi") -> ...`. A default is evaluated at each call that leaves its parameter out, in that call's environment, so it sees earlier parameters (`(w, h = w) -> w * h`) and the closure, and is fresh every call
 - Scope of a call: lexical. The call's environment encloses the environment where the lambda was created, not the caller's
 - Closures: a lambda captures the environment it was created in and keeps it alive after the creating call returns, so `make_adder = n -> (x -> x + n);` works. Each call of `make_adder` captures its own `n`
 - Closure capture of a loop variable: per iteration for names first assigned in the body, since each iteration is a fresh block. Names from outside the loop are shared
 - Recursion: a lambda finds its own name at call time through ordinary lookup, so recursion and mutual recursion need nothing special
 - Call depth: at most 5000 calls may be active at once. One more is `Stack overflow`, a runtime error (exit 70). The depth unwinds with the error, so the REPL keeps working
-- Arity mismatch: `Expected 2 arguments but got 1.`, a runtime error (exit 70). Natives and lambdas are checked the same way
+- Arity mismatch: `Expected 2 arguments but got 1.`, a runtime error (exit 70). With defaults, `Expected at least 1 arguments but got 0.` or `Expected at most 2 arguments but got 3.`. A required parameter left out when named arguments are used is `Missing argument 'a'`. Natives and lambdas are checked the same way, before any argument is evaluated
 - Calling a non-function: `Can only call functions`, a runtime error (exit 70)
 - Deep recursion: calls past a fixed depth limit raise `Stack overflow`, a runtime error (exit 70), instead of crashing the host
 
@@ -469,7 +473,8 @@ A parameter can be variadic (`select(t, cols...)`) or optional (`sort`'s directi
 
 #### Named arguments
 
-- Only natives accept them. A named argument to a lambda is `Named arguments only work with built-in functions` (exit 70)
+- Natives and lambdas both accept them. A lambda takes any of its parameters by name; a native takes only the names it declares, so `print(value: 1)` is `Unknown argument 'value'`
+- Giving a lambda parameter both positionally and by name, e.g. `f(1, a: 2)`, is `Duplicate argument 'a'` (exit 70)
 - In a named row parameter (`add_col`, `update_col`, `summarize`) the name is the column to create or replace and the expression is a row expression. `rename(t, dept: department)` takes column names on both sides
 - A name the native doesn't take, e.g. `join(t, u, key: id)` or `print(x: 1)`, is `Unknown argument 'key'`, and a missing required one is `Missing argument 'on'` (exit 70)
 - A name given twice is `Duplicate argument 'x'` (exit 70)
