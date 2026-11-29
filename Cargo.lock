@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "cmsc124-interpreter"
+name = "grizzly"
 version = "0.1.0"

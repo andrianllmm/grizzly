@@ -7,7 +7,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/andrianllmm/cmsc124-interpreter",
+    "url": "https://github.com/andrianllmm/grizzly",
     "directory": "editors/vscode"
   },
   "engines": {
