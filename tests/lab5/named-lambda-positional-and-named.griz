@@ -1,0 +1,2 @@
+f = (a, b) -> a;
+f(1, a: 2);  # expect runtime error: Duplicate argument 'a'

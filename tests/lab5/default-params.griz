@@ -1,0 +1,4 @@
+greet = (name, greeting = "hi") -> greeting ++ " " ++ name;
+print(greet("Ana"));                # expect: hi Ana
+print(greet("Ana", "hello"));       # expect: hello Ana
+print(greet("Ana", greeting: "yo")); # expect: yo Ana

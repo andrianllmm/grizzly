@@ -1,0 +1,3 @@
+box = (w, h = w) -> w * h;
+print(box(3));     # expect: 9
+print(box(3, 4));  # expect: 12

@@ -1,0 +1,2 @@
+make = base -> (x = base) -> x;
+print(make(7)());  # expect: 7
