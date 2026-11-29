@@ -62,7 +62,7 @@ pub enum Expr {
         callee: Box<Expr>,
         /// The closing `)`, so errors can point at the call's line.
         paren: Token,
-        arguments: Vec<Expr>,
+        arguments: Vec<Argument>,
     },
     /// A list literal: `[elements]`.
     List { elements: Vec<Expr> },
@@ -79,6 +79,16 @@ pub enum Expr {
     ///
     /// Behind an `Rc` so a function value can share the node instead of copying it.
     Lambda(Rc<Lambda>),
+}
+
+/// One argument of a call: `expr`, or `name: expr` when named.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Argument {
+    /// The name before `:`, or `None` for a positional argument.
+    pub name: Option<Token>,
+    /// Behind an `Rc` so a row argument can keep the expression past the call
+    /// without copying it.
+    pub value: Rc<Expr>,
 }
 
 /// A lambda's parameters and body.

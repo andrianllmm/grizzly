@@ -1,6 +1,6 @@
 //! Tree-walking evaluator that turns expressions into values.
 
-use crate::ast::{Expr, Stmt};
+use crate::ast::{Argument, Expr, Stmt};
 use crate::callable::Callable;
 use crate::environment::Environment;
 use crate::function::Function;
@@ -57,6 +57,10 @@ pub enum RuntimeErrorKind {
     WrongArgumentType { expected: &'static str },
     /// A string that doesn't parse as `target`, e.g. `to_int("abc")`.
     ConversionFailed { text: String, target: &'static str },
+    /// A named argument the callee doesn't take, e.g. `print(x: 1)`.
+    UnknownArgument,
+    /// A named argument passed to a lambda, e.g. `f(x: 1)`.
+    NamedArgumentToFunction,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
 }
@@ -83,6 +87,12 @@ impl Display for RuntimeError {
             }
             RuntimeErrorKind::ConversionFailed { text, target } => {
                 format!("Can't convert '{}' to {}", text, target)
+            }
+            RuntimeErrorKind::UnknownArgument => {
+                format!("Unknown argument '{}'", self.token.lexeme())
+            }
+            RuntimeErrorKind::NamedArgumentToFunction => {
+                "Named arguments only work with built-in functions".to_string()
             }
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
@@ -305,8 +315,13 @@ impl Interpreter {
             } => {
                 // The piped value goes before the written arguments.
                 let callee = self.evaluate(callee)?;
+                reject_named(&callee, arguments)?;
                 let arguments = std::iter::once(Ok(value))
-                    .chain(arguments.iter().map(|argument| self.evaluate(argument)))
+                    .chain(
+                        arguments
+                            .iter()
+                            .map(|argument| self.evaluate(&argument.value)),
+                    )
                     .collect::<Result<Vec<_>, _>>()?;
                 // Errors point at the `)`, like a direct call.
                 self.call(callee, paren, arguments)
@@ -337,9 +352,10 @@ impl Interpreter {
                 arguments,
             } => {
                 let callee = self.evaluate(callee)?;
+                reject_named(&callee, arguments)?;
                 let arguments = arguments
                     .iter()
-                    .map(|argument| self.evaluate(argument))
+                    .map(|argument| self.evaluate(&argument.value))
                     .collect::<Result<Vec<_>, _>>()?;
                 self.call(callee, paren, arguments)
             }
@@ -409,6 +425,19 @@ impl Interpreter {
             }
         }
     }
+}
+
+/// Errors on the first named argument, since no native takes one yet and
+/// lambdas never do.
+fn reject_named(callee: &Value, arguments: &[Argument]) -> Result<(), RuntimeError> {
+    let Some(name) = arguments.iter().find_map(|a| a.name.as_ref()) else {
+        return Ok(());
+    };
+    let kind = match callee {
+        Value::Function(_) => RuntimeErrorKind::NamedArgumentToFunction,
+        _ => RuntimeErrorKind::UnknownArgument,
+    };
+    Err(RuntimeError::new(name, kind))
 }
 
 /// Applies a unary operator to an evaluated operand.

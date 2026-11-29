@@ -2,7 +2,7 @@
 //!
 //! Each rule method follows its rule from the grammar in the README.
 
-use crate::ast::{Expr, Lambda, LambdaBody, LiteralValue, Program, Stmt};
+use crate::ast::{Argument, Expr, Lambda, LambdaBody, LiteralValue, Program, Stmt};
 use crate::token::{Token, TokenType};
 use std::fmt::{self, Display, Formatter};
 use std::mem::discriminant;
@@ -40,6 +40,8 @@ pub enum ParseErrorKind {
     MissingIn,
     /// A return located outside of a lambda body
     InvalidReturnLoc,
+    /// A positional argument after a named one, e.g. `f(a: 1, 2)`.
+    PositionalAfterNamed,
 }
 
 impl Display for ParseError {
@@ -56,6 +58,7 @@ impl Display for ParseError {
             ParseErrorKind::MissingLoopVariable => "Missing loop variable",
             ParseErrorKind::MissingIn => "Missing 'in'",
             ParseErrorKind::InvalidReturnLoc => "Can't return from top level",
+            ParseErrorKind::PositionalAfterNamed => "Positional argument after named one",
         };
         let location = match &self.found {
             Some(lexeme) => format!("'{}'", lexeme),
@@ -557,7 +560,7 @@ impl Parser {
         Ok(expr)
     }
 
-    /// `call → primary ( "(" exprList? ")" )*`
+    /// `call → primary ( "(" arguments? ")" )*`
     fn call(&mut self) -> Result<Expr, ParseError> {
         let mut expr = self.primary()?;
 
@@ -568,10 +571,28 @@ impl Parser {
         Ok(expr)
     }
 
-    /// The arguments and closing `)` of a call, with the `(` already consumed.
+    /// `arguments → argument ( "," argument )*`, then the closing `)`,
+    /// with the `(` already consumed.
+    ///
+    /// Like `exprList`, a trailing comma is an error. Named arguments come
+    /// after every positional one.
     fn finish_call(&mut self, callee: Expr) -> Result<Expr, ParseError> {
-        let (arguments, paren) =
-            self.expr_list(TokenType::RParen, ParseErrorKind::UnclosedParen)?;
+        let mut arguments: Vec<Argument> = Vec::new();
+        if !self.check(&TokenType::RParen) {
+            loop {
+                // A trailing `,` falls through to `Missing expression`, as anywhere else.
+                let after_named = arguments.last().is_some_and(|a| a.name.is_some());
+                if after_named && !self.is_named_argument_start() && !self.check(&TokenType::RParen)
+                {
+                    return Err(self.error(ParseErrorKind::PositionalAfterNamed));
+                }
+                arguments.push(self.argument()?);
+                if self.match_token(&[TokenType::Comma]).is_none() {
+                    break;
+                }
+            }
+        }
+        let paren = self.consume(&TokenType::RParen, ParseErrorKind::UnclosedParen)?;
         Ok(Expr::Call {
             callee: Box::new(callee),
             paren,
@@ -579,10 +600,33 @@ impl Parser {
         })
     }
 
+    /// `argument → ( IDENTIFIER ":" )? expression`
+    fn argument(&mut self) -> Result<Argument, ParseError> {
+        let name = if self.is_named_argument_start() {
+            let name = self.advance().clone();
+            self.advance();
+            Some(name)
+        } else {
+            None
+        };
+        let value = Rc::new(self.expression()?);
+        Ok(Argument { name, value })
+    }
+
+    /// Whether the next tokens are `IDENTIFIER ":"`. No expression starts that
+    /// way, so one token of lookahead past the name tells the two apart.
+    fn is_named_argument_start(&self) -> bool {
+        self.check(&TokenType::Identifier)
+            && self
+                .tokens
+                .get(self.current + 1)
+                .is_some_and(|t| matches!(t.token_type(), TokenType::Colon))
+    }
+
     /// `exprList → expression ( "," expression )*`, then the `close` token,
     /// which is returned so errors can point at it.
     ///
-    /// Shared by call arguments and list elements. `close` right away means an
+    /// Used by list elements. `close` right away means an
     /// empty list. Otherwise every `,` must be followed by an expression, so a
     /// trailing comma like `[1, ]` is an error.
     fn expr_list(

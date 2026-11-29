@@ -71,7 +71,11 @@ pub fn print(expr: &Expr) -> String {
             callee, arguments, ..
         } => {
             let mut parts = vec![print(callee)];
-            parts.extend(arguments.iter().map(print));
+            // A named argument prints as `(named bonus <expr>)`.
+            parts.extend(arguments.iter().map(|argument| match &argument.name {
+                Some(name) => format!("(named {} {})", name.lexeme(), print(&argument.value)),
+                None => print(&argument.value),
+            }));
             format!("(call {})", parts.join(" "))
         }
         // `(list 1 2 3)`, or `(list)` when empty.
