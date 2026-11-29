@@ -383,7 +383,7 @@ Operands are evaluated left to right, and both are evaluated before the operator
 - `Int` and `Float` compare by value, so `1 == 1.0` is `true`
 - Other values are equal only to the same type with the same value, e.g. `null == null`, `print == print`
 - Lists compare element by element by these rules, so `[1, [2]] == [1.0, [2]]` is `true`
-- Tables are equal when their column names match in order and every cell is equal by these rules. Grouping is ignored
+- Tables are equal when their column names match in order and every cell is equal by these rules, so `table [a | b, 1 | 2] == table [b | a, 2 | 1]` is `false`. Grouping is ignored
 - Functions are equal only to themselves: after `g = f;`, `g == f` is `true`, but two separately written `x -> x` are unequal
 - Mixed types are unequal, so `1 == "1"` is `false`
 
@@ -435,7 +435,7 @@ Planned for Lab 5, not built yet: the `if ... then ... else` expression form, `m
 
 ### Tables
 
-Planned, not built yet. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+`filter` is built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
@@ -478,7 +478,9 @@ A parameter can be variadic (`select(t, cols...)`) or optional (`sort`'s directi
 - In a named row parameter (`add_col`, `update_col`, `summarize`) the name is the column to create or replace and the expression is a row expression. `rename(t, dept: department)` takes column names on both sides
 - A name the native doesn't take, e.g. `join(t, u, key: id)` or `print(x: 1)`, is `Unknown argument 'key'`, and a missing required one is `Missing argument 'on'` (exit 70)
 - A name given twice is `Duplicate argument 'x'` (exit 70)
-- Arity counts positional arguments only. A variadic native's mismatch reads `Expected at least 2 arguments but got 1.`
+- Arity counts positional arguments only. A variadic native's mismatch reads `Expected at least 2 arguments but got 1.`, and too many for one with optional parameters reads `Expected at most 3 arguments but got 4.`
+- Names are checked before the count, so `print(x: 1)` is `Unknown argument 'x'`, not an arity mismatch
+- Arguments are evaluated left to right, positional then named, after every check passes
 
 #### Group context
 
@@ -586,16 +588,16 @@ earns_over = (t, amount) -> filter(t, salary > amount);
 
 ## Native functions
 
-| Name        | Arguments          | Returns | Notes                                                                |
-| ----------- | ------------------ | ------- | -------------------------------------------------------------------- |
-| `print`     | 1, any             | `Null`  | Writes the value and a newline to stdout                             |
-| `to_string` | 1, any             | `Str`   | Converts a value to text using the value printing rules              |
-| `length`    | 1, `Str` or `List` | `Int`   | Characters in a `Str` (not bytes), or elements in a `List`           |
-| `to_int`    | 1, `Str`           | `Int`   | Parses an integer; unparseable input is `Can't convert 'abc' to Int` |
-| `to_float`  | 1, `Str`           | `Float` | Parses a float; unparseable input is `Can't convert 'abc' to Float`  |
-| `append`    | 2, `List` and any  | `List`  | A new list with the value at the end; the original is unchanged      |
+| Name        | Arguments                    | Returns | Notes                                                                         |
+| ----------- | ---------------------------- | ------- | ----------------------------------------------------------------------------- |
+| `print`     | 1, any                       | `Null`  | Writes the value and a newline to stdout                                      |
+| `to_string` | 1, any                       | `Str`   | Converts a value to text using the value printing rules                       |
+| `length`    | 1, `Str`, `List`, or `Table` | `Int`   | Characters in a `Str` (not bytes), elements in a `List`, or rows in a `Table` |
+| `to_int`    | 1, `Str`                     | `Int`   | Parses an integer; unparseable input is `Can't convert 'abc' to Int`          |
+| `to_float`  | 1, `Str`                     | `Float` | Parses a float; unparseable input is `Can't convert 'abc' to Float`           |
+| `append`    | 2, `List` and any            | `List`  | A new list with the value at the end; the original is unchanged               |
 
-A wrong argument type is `Argument must be` followed by what the native takes, e.g. `length(1)` is `Argument must be a string or list`, and `append(1, 2)` is `Argument must be a list`. Both errors are runtime errors (exit 70).
+A wrong argument type is `Argument must be` followed by what the native takes, e.g. `length(1)` is `Argument must be a string, list, or table`, and `append(1, 2)` is `Argument must be a list`. Both errors are runtime errors (exit 70).
 
 Output: in file mode, only `print` writes to stdout, and expression statements discard their values. The REPL also prints the value of each bare expression, except a call that returns `null`, so `print(5);` prints `5` once instead of `5` then `null`. `--eval` follows the same rule.
 

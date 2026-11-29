@@ -1,0 +1,8 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+fs = [];
+filter(t, fs = append(fs, () -> salary));
+for f in fs {
+    print(f());   # expect: 60000
+                  # expect: 40000
+                  # expect: 55000
+}

@@ -5,6 +5,8 @@ use crate::callable::Callable;
 use crate::environment::Environment;
 use crate::function::Function;
 use crate::native::Native;
+use crate::params::{Arg, Arguments, Kind, Param, RowExpr, Shape, Slot};
+use crate::table::{Table, TableError};
 use crate::token::{Token, TokenType};
 use crate::value::Value;
 use std::cell::RefCell;
@@ -52,21 +54,30 @@ pub enum RuntimeErrorKind {
     StackOverflow,
     /// A call passed the wrong number of arguments, e.g. `print()`.
     ArityMismatch { expected: usize, found: usize },
-    /// Too few positional arguments for a lambda with defaults.
+    /// Too few positional arguments for a native with optional or variadic ones.
     TooFewArguments { expected: usize, found: usize },
-    /// Too many positional arguments for a lambda with defaults.
+    /// Too many positional arguments for a native with optional ones.
     TooManyArguments { expected: usize, found: usize },
     /// A native got an argument of the wrong type, e.g. `length(1)`.
     /// `expected` names what it takes, e.g. `"a string"`.
     WrongArgumentType { expected: &'static str },
     /// A string that doesn't parse as `target`, e.g. `to_int("abc")`.
     ConversionFailed { text: String, target: &'static str },
+    /// A table literal that couldn't be built, e.g. a list in a cell.
+    InvalidTable(TableError),
     /// A named argument the callee doesn't take, e.g. `print(x: 1)`.
     UnknownArgument,
-    /// A name given twice in one call, e.g. `f(a: 1, a: 2)` or `f(1, a: 2)`.
+    /// A name given twice in one call, e.g. `add_col(t, a: 1, a: 2)`.
     DuplicateArgument,
-    /// A required parameter left out of a call with named arguments, e.g. `f(b: 1)`.
+    /// A required argument left out, e.g. `on` in `join(t, u)`.
     MissingArgument(String),
+    /// A column parameter got something other than a bare identifier.
+    ExpectedColumnName,
+    /// An option parameter got something other than one of its words.
+    ExpectedOneOf(&'static [&'static str]),
+    /// A column name the table doesn't have.
+    #[expect(dead_code, reason = "used by the table verbs after filter")]
+    UnknownColumn,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
 }
@@ -103,6 +114,7 @@ impl Display for RuntimeError {
             RuntimeErrorKind::ConversionFailed { text, target } => {
                 format!("Can't convert '{}' to {}", text, target)
             }
+            RuntimeErrorKind::InvalidTable(error) => error.to_string(),
             RuntimeErrorKind::UnknownArgument => {
                 format!("Unknown argument '{}'", self.token.lexeme())
             }
@@ -110,6 +122,13 @@ impl Display for RuntimeError {
                 format!("Duplicate argument '{}'", self.token.lexeme())
             }
             RuntimeErrorKind::MissingArgument(name) => format!("Missing argument '{}'", name),
+            RuntimeErrorKind::ExpectedColumnName => "Expected a column name".to_string(),
+            RuntimeErrorKind::ExpectedOneOf(words) => {
+                format!("Expected one of: {}", words.join(", "))
+            }
+            RuntimeErrorKind::UnknownColumn => {
+                format!("Unknown column '{}'", self.token.lexeme())
+            }
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
@@ -268,19 +287,72 @@ impl Interpreter {
         result
     }
 
-    /// Calls `callee`, first matching and checking `arguments`.
+    /// Runs a row expression once per row of `table`, top to bottom, handing
+    /// each row's index and value to `each`.
+    ///
+    /// Each row runs in an environment whose parent is the call site's, with
+    /// the columns bound to that row's cells. Columns shadow outer names;
+    /// anything else, including assignment, resolves as usual. The
+    /// environment is gone after the row.
+    ///
+    /// Only the columns the expression names are bound, and one environment
+    /// is reused across rows while nothing holds on to it, so a row costs
+    /// what its expression uses, not the table's width. A lambda that
+    /// captured a row's environment keeps it, and the next row gets a new one.
+    pub fn eval_rows(
+        &mut self,
+        row: &RowExpr,
+        table: &Table,
+        mut each: impl FnMut(usize, Value) -> Result<(), RuntimeError>,
+    ) -> Result<(), RuntimeError> {
+        let names = row.expr.names();
+        let columns: Vec<(&str, &[Value])> = table
+            .names()
+            .iter()
+            .zip(table.columns())
+            .filter(|(name, _)| names.contains(name.as_str()))
+            .map(|(name, column)| (name.as_str(), column.as_slice()))
+            .collect();
+
+        let fresh = || {
+            Rc::new(RefCell::new(Environment::with_enclosing(Rc::clone(
+                &row.environment,
+            ))))
+        };
+        let mut scope = fresh();
+        for index in 0..table.len() {
+            if Rc::strong_count(&scope) > 1 {
+                // A closure kept the last row's scope, so it can't be reused.
+                scope = fresh();
+            } else {
+                scope.borrow_mut().clear();
+            }
+            {
+                let mut environment = scope.borrow_mut();
+                for (name, column) in &columns {
+                    environment.define(name, column[index].clone());
+                }
+            }
+            let value = self.with_environment(Rc::clone(&scope), |interpreter| {
+                interpreter.evaluate(&row.expr)
+            })?;
+            each(index, value)?;
+        }
+        Ok(())
+    }
+
+    /// Calls `callee`, first matching and converting `arguments`.
     ///
     /// The only place that checks callability and arguments, so every kind of
-    /// callable gets the same checks and the same errors. Every check runs
-    /// before any argument is evaluated.
+    /// callable gets the same checks and the same errors.
     fn call(
         &mut self,
         callee: Value,
         paren: &Token,
         arguments: Vec<Pending>,
     ) -> Result<Value, RuntimeError> {
-        let (callable, arguments): (&dyn Callable, Vec<Option<Value>>) = match &callee {
-            Value::Native(native) => (native, self.bind_native(native.arity(), paren, arguments)?),
+        let (callable, arguments): (&dyn Callable, Arguments) = match &callee {
+            Value::Native(native) => (native, self.bind(native.params(), paren, arguments)?),
             Value::Function(function) => (
                 function.as_ref(),
                 self.bind_function(&function.lambda.params, paren, arguments)?,
@@ -308,38 +380,17 @@ impl Interpreter {
         }
     }
 
-    /// A native's arguments: exactly `arity` positional values. No native
-    /// takes a named argument yet.
-    fn bind_native(
-        &mut self,
-        arity: usize,
-        paren: &Token,
-        arguments: Vec<Pending>,
-    ) -> Result<Vec<Option<Value>>, RuntimeError> {
-        if let Some(name) = arguments.iter().find_map(Pending::name) {
-            return Err(RuntimeError::new(name, RuntimeErrorKind::UnknownArgument));
-        }
-        if arguments.len() != arity {
-            return Err(arity_error(paren, arity, Some(arity), arguments.len()));
-        }
-        Ok(self
-            .evaluate_all(arguments)?
-            .into_iter()
-            .map(Some)
-            .collect())
-    }
-
-    /// A lambda's arguments, one per parameter: a value, or `None` for a
-    /// parameter left to its default.
+    /// A lambda's arguments, one slot per parameter: a value, or `Absent` for
+    /// a parameter left to its default.
     ///
     /// Positional arguments fill parameters in order, and named ones match by
-    /// name.
+    /// name. Every check runs before any argument is evaluated, as for natives.
     fn bind_function(
         &mut self,
         params: &[Parameter],
         paren: &Token,
         arguments: Vec<Pending>,
-    ) -> Result<Vec<Option<Value>>, RuntimeError> {
+    ) -> Result<Arguments, RuntimeError> {
         let (positional, named) = split_named(arguments);
 
         let mut targets = Vec::with_capacity(named.len());
@@ -357,7 +408,7 @@ impl Interpreter {
         }
 
         let required = params.iter().filter(|p| p.default.is_none()).count();
-        // Without named arguments, a short call is a count mismatch.
+        // Without named arguments, a short call is a count mismatch, as before.
         let too_few = named.is_empty() && positional.len() < required;
         if too_few || positional.len() > params.len() {
             return Err(arity_error(
@@ -376,18 +427,17 @@ impl Interpreter {
             }
         }
 
-        // Positional, then named: the order they're written.
-        let mut values = vec![None; params.len()];
-        for (index, value) in self.evaluate_all(positional)?.into_iter().enumerate() {
-            values[index] = Some(value);
+        let mut slots = vec![Slot::Absent; params.len()];
+        for (index, argument) in positional.into_iter().enumerate() {
+            slots[index] = Slot::One(self.convert(Kind::Value, argument, paren)?);
         }
-        for (value, target) in self.evaluate_all(named)?.into_iter().zip(targets) {
-            values[target] = Some(value);
+        for (argument, target) in named.into_iter().zip(targets) {
+            slots[target] = Slot::One(self.convert(Kind::Value, argument, paren)?);
         }
-        Ok(values)
+        Ok(Arguments::new(slots))
     }
 
-    /// Evaluates every argument, left to right.
+    /// Evaluates every argument as a value, left to right.
     fn evaluate_all(&mut self, arguments: Vec<Pending>) -> Result<Vec<Value>, RuntimeError> {
         arguments
             .into_iter()
@@ -396,6 +446,126 @@ impl Interpreter {
                 Pending::Written(argument) => self.evaluate(&argument.value),
             })
             .collect()
+    }
+
+    /// A native's arguments, matched to `params` and converted by their kinds.
+    ///
+    /// Every check runs before any argument is evaluated, since a row or
+    /// column argument can't be evaluated until its parameter is known. Then
+    /// arguments convert in the order written.
+    fn bind(
+        &mut self,
+        params: &[Param],
+        paren: &Token,
+        arguments: Vec<Pending>,
+    ) -> Result<Arguments, RuntimeError> {
+        let (positional, named) = split_named(arguments);
+
+        // Each named argument's parameter, by name, else the `NamedRest` one.
+        let rest = params
+            .iter()
+            .position(|p| matches!(p.shape, Shape::NamedRest));
+        let mut targets = Vec::with_capacity(named.len());
+        for (i, argument) in named.iter().enumerate() {
+            let name = argument.name().expect("split by name");
+            let error = |kind| Err(RuntimeError::new(name, kind));
+            if named[..i]
+                .iter()
+                .any(|earlier| earlier.name().map(Token::lexeme) == Some(name.lexeme()))
+            {
+                return error(RuntimeErrorKind::DuplicateArgument);
+            }
+            let target = params
+                .iter()
+                .position(|p| matches!(p.shape, Shape::Named { .. }) && p.name == name.lexeme())
+                .or(rest);
+            match target {
+                Some(target) => targets.push(target),
+                None => return error(RuntimeErrorKind::UnknownArgument),
+            }
+        }
+        // After names, so `print(x: 1)` reports the name, not a missing value.
+        check_arity(params, paren, positional.len())?;
+        for (index, param) in params.iter().enumerate() {
+            if matches!(param.shape, Shape::Named { required: true }) && !targets.contains(&index) {
+                return Err(RuntimeError::new(
+                    paren,
+                    RuntimeErrorKind::MissingArgument(param.name.to_string()),
+                ));
+            }
+        }
+
+        let mut slots: Vec<Slot> = params
+            .iter()
+            .map(|p| match p.shape {
+                Shape::Variadic { .. } => Slot::Many(Vec::new()),
+                Shape::NamedRest => Slot::Pairs(Vec::new()),
+                _ => Slot::Absent,
+            })
+            .collect();
+
+        // Positional arguments fill positional parameters in order; a
+        // variadic one takes everything left.
+        let mut index = 0;
+        for argument in positional {
+            let param = params[index];
+            let arg = self.convert(param.kind, argument, paren)?;
+            match &mut slots[index] {
+                Slot::Many(args) => args.push(arg),
+                slot => {
+                    *slot = Slot::One(arg);
+                    index += 1;
+                }
+            }
+        }
+        for (argument, target) in named.into_iter().zip(targets) {
+            let name = argument.name().expect("checked above").clone();
+            let arg = self.convert(params[target].kind, argument, paren)?;
+            match &mut slots[target] {
+                Slot::Pairs(pairs) => pairs.push((name, arg)),
+                slot => *slot = Slot::One(arg),
+            }
+        }
+        Ok(Arguments::new(slots))
+    }
+
+    /// Converts one argument by its parameter's kind. Only `Value` evaluates.
+    fn convert(
+        &mut self,
+        kind: Kind,
+        argument: Pending,
+        paren: &Token,
+    ) -> Result<Arg, RuntimeError> {
+        let error = |kind| Err(RuntimeError::new(paren, kind));
+        let expr = match argument {
+            Pending::Piped(value) => {
+                return match kind {
+                    Kind::Value => Ok(Arg::Value(value)),
+                    _ => unreachable!("a native's first parameter takes a value"),
+                };
+            }
+            Pending::Written(argument) => &argument.value,
+        };
+        // A bare identifier, used as a name rather than looked up.
+        let word = match expr.as_ref() {
+            Expr::Variable { name } => Some(name),
+            _ => None,
+        };
+        match kind {
+            Kind::Value => self.evaluate(expr).map(Arg::Value),
+            Kind::Row => Ok(Arg::Row(RowExpr {
+                expr: Rc::clone(expr),
+                environment: Rc::clone(&self.environment),
+            })),
+            Kind::Column => match word {
+                Some(name) => Ok(Arg::Column(name.clone())),
+                None => error(RuntimeErrorKind::ExpectedColumnName),
+            },
+            Kind::Option(words) => match word {
+                Some(name) if words.contains(&name.lexeme()) => Ok(Arg::Option(name.clone())),
+                _ => error(RuntimeErrorKind::ExpectedOneOf(words)),
+            },
+        }
     }
 
     /// Pipes `value` into `target`: `x |> f` calls `f(x)`, and `x |> f(a)`
@@ -503,6 +673,28 @@ impl Interpreter {
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(Value::List(Rc::new(values)))
             }
+            Expr::Table {
+                keyword,
+                columns,
+                rows,
+            } => {
+                // Rows run top to bottom, left to right, then flip into columns.
+                // A row longer than the header grows a column, so `Table::new`
+                // rejects a ragged row instead of `zip` dropping its cells.
+                let mut cells: Vec<Vec<Value>> = vec![Vec::new(); columns.len()];
+                for row in rows {
+                    if row.len() > cells.len() {
+                        cells.resize_with(row.len(), Vec::new);
+                    }
+                    for (column, cell) in cells.iter_mut().zip(row) {
+                        column.push(self.evaluate(cell)?);
+                    }
+                }
+                let cells = cells.into_iter().map(Rc::new).collect();
+                Table::new(columns.clone(), cells)
+                    .map(|table| Value::Table(Rc::new(table)))
+                    .map_err(|e| RuntimeError::new(keyword, RuntimeErrorKind::InvalidTable(e)))
+            }
             // Captures the environment the lambda is created in, not the one
             // it's later called from, which makes scope lexical.
             Expr::Lambda(lambda) => Ok(Value::Function(Rc::new(Function {
@@ -535,8 +727,8 @@ impl Interpreter {
     }
 }
 
-/// An argument before it's matched to a parameter: written at the call site,
-/// or piped in, already evaluated.
+/// An argument before its parameter is known: written at the call site, or
+/// piped in, already evaluated.
 enum Pending<'a> {
     Piped(Value),
     Written(&'a Argument),
@@ -552,15 +744,36 @@ impl Pending<'_> {
     }
 }
 
-/// Splits arguments into positional and named ones. The parser puts named
-/// arguments after every positional one.
-fn split_named(mut arguments: Vec<Pending>) -> (Vec<Pending>, Vec<Pending>) {
-    let split = arguments
-        .iter()
-        .position(|a| a.name().is_some())
-        .unwrap_or(arguments.len());
-    let named = arguments.split_off(split);
-    (arguments, named)
+/// The position of the column `name` names in `table`, or `Unknown column`.
+#[expect(dead_code, reason = "used by the table verbs after filter")]
+pub fn column_index(table: &Table, name: &Token) -> Result<usize, RuntimeError> {
+    table
+        .index_of(name.lexeme())
+        .ok_or_else(|| RuntimeError::new(name, RuntimeErrorKind::UnknownColumn))
+}
+
+/// Checks the positional argument count against `params`. Named arguments
+/// don't count. With no optional or variadic parameter, the count must be exact.
+fn check_arity(params: &[Param], paren: &Token, found: usize) -> Result<(), RuntimeError> {
+    let mut required = 0;
+    // `None` once a variadic parameter makes the count unbounded.
+    let mut optional = Some(0);
+    for param in params {
+        match param.shape {
+            Shape::Required => required += 1,
+            Shape::Optional => optional = optional.map(|n| n + 1),
+            Shape::Variadic { min } => {
+                required += min;
+                optional = None;
+            }
+            Shape::Named { .. } | Shape::NamedRest => {}
+        }
+    }
+    let max = optional.map(|optional| required + optional);
+    if found < required || max.is_some_and(|max| found > max) {
+        return Err(arity_error(paren, required, max, found));
+    }
+    Ok(())
 }
 
 /// The count mismatch for `found` positional arguments, where `required` to
@@ -582,6 +795,17 @@ fn arity_error(paren: &Token, required: usize, max: Option<usize>, found: usize)
         None => unreachable!("an unbounded count is never too many"),
     };
     RuntimeError::new(paren, kind)
+}
+
+/// Splits arguments into positional and named ones. The parser puts named
+/// arguments after every positional one.
+fn split_named(mut arguments: Vec<Pending>) -> (Vec<Pending>, Vec<Pending>) {
+    let split = arguments
+        .iter()
+        .position(|a| a.name().is_some())
+        .unwrap_or(arguments.len());
+    let named = arguments.split_off(split);
+    (arguments, named)
 }
 
 /// Applies a unary operator to an evaluated operand.
@@ -725,7 +949,7 @@ fn int_pow(n: i64, m: i64) -> Option<i64> {
 }
 
 /// Whether a value counts as true: zero, `null`, `false`, `""`, and `[]` don't.
-fn is_truthy(val: &Value) -> bool {
+pub fn is_truthy(val: &Value) -> bool {
     match val {
         Value::Int(n) => *n != 0,
         Value::Float(f) => *f != 0.0,
@@ -733,6 +957,7 @@ fn is_truthy(val: &Value) -> bool {
         Value::Bool(b) => *b,
         Value::Str(s) => !s.is_empty(),
         Value::List(elements) => !elements.is_empty(),
+        Value::Table(table) => !table.is_empty(),
         Value::Native(_) | Value::Function(_) => true,
     }
 }
@@ -742,8 +967,13 @@ fn is_truthy(val: &Value) -> bool {
 /// element by element by this same rule, so `[1] == [1.0]`.
 fn is_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
-        (Value::List(l), Value::List(r)) => {
-            l.len() == r.len() && l.iter().zip(r.iter()).all(|(l, r)| is_equal(l, r))
+        (Value::List(l), Value::List(r)) => slices_equal(l, r),
+        (Value::Table(l), Value::Table(r)) => {
+            l.names() == r.names()
+                && l.columns()
+                    .iter()
+                    .zip(r.columns())
+                    .all(|(l, r)| slices_equal(l, r))
         }
         _ => match numbers(left, right) {
             Some(Numbers::Ints(n, m)) => n == m,
@@ -751,4 +981,9 @@ fn is_equal(left: &Value, right: &Value) -> bool {
             None => left == right,
         },
     }
+}
+
+/// Equal lengths and pairwise-equal elements.
+fn slices_equal(left: &[Value], right: &[Value]) -> bool {
+    left.len() == right.len() && left.iter().zip(right).all(|(l, r)| is_equal(l, r))
 }

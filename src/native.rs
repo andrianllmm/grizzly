@@ -1,7 +1,8 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
 use crate::callable::Callable;
-use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind};
+use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, is_truthy};
+use crate::params::{Arguments, Param};
 use crate::token::Token;
 use crate::value::Value;
 use std::rc::Rc;
@@ -21,17 +22,20 @@ pub enum Native {
     ToFloat,
     /// `append(list, value)`: a new list with `value` added at the end.
     Append,
+    /// `filter(t, expr)`: the rows of `t` where `expr` is truthy.
+    Filter,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 6] = [
+    pub const ALL: [Native; 7] = [
         Native::Print,
         Native::ToString,
         Native::Length,
         Native::ToInt,
         Native::ToFloat,
         Native::Append,
+        Native::Filter,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -42,15 +46,21 @@ impl Native {
             Native::ToInt => "to_int",
             Native::ToFloat => "to_float",
             Native::Append => "append",
+            Native::Filter => "filter",
         }
     }
 
-    /// How many arguments a call must pass.
-    pub fn arity(&self) -> usize {
+    /// How each parameter takes its argument. The call path matches and
+    /// checks arguments against these before `call` runs.
+    pub fn params(&self) -> &'static [Param] {
+        const VALUE: &[Param] = &[Param::value("value")];
+        const APPEND: &[Param] = &[Param::value("list"), Param::value("value")];
+        const FILTER: &[Param] = &[Param::value("t"), Param::row("condition")];
         match self {
-            Native::Append => 2,
+            Native::Append => APPEND,
+            Native::Filter => FILTER,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
-                1
+                VALUE
             }
         }
     }
@@ -62,14 +72,10 @@ impl Callable for Native {
         &self,
         interpreter: &mut Interpreter,
         paren: &Token,
-        arguments: Vec<Option<Value>>,
+        arguments: Arguments,
     ) -> Result<Value, RuntimeError> {
-        let arguments: Vec<Value> = arguments
-            .into_iter()
-            .map(|argument| argument.expect("natives have no defaults"))
-            .collect();
         let error = |kind| RuntimeError::new(paren, kind);
-        let argument = &arguments[0];
+        let argument = arguments.value(0);
         match self {
             Native::Print => {
                 interpreter.print(argument);
@@ -80,7 +86,8 @@ impl Callable for Native {
                 // Characters, not bytes, so `length("é")` is 1.
                 Value::Str(s) => Ok(Value::Int(s.chars().count() as i64)),
                 Value::List(elements) => Ok(Value::Int(elements.len() as i64)),
-                _ => Err(error(wrong_type("a string or list"))),
+                Value::Table(table) => Ok(Value::Int(table.len() as i64)),
+                _ => Err(error(wrong_type("a string, list, or table"))),
             },
             Native::ToInt => {
                 let s = string_argument(argument).map_err(error)?;
@@ -100,8 +107,23 @@ impl Callable for Native {
                 };
                 // A copy, so the original list is left unchanged.
                 let mut elements = elements.as_ref().clone();
-                elements.push(arguments[1].clone());
+                elements.push(arguments.value(1).clone());
                 Ok(Value::List(Rc::new(elements)))
+            }
+            Native::Filter => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // Top to bottom, so the condition sees rows in order; with no
+                // rows it never runs.
+                let mut kept = Vec::new();
+                interpreter.eval_rows(arguments.row(1), table, |row, value| {
+                    if is_truthy(&value) {
+                        kept.push(row);
+                    }
+                    Ok(())
+                })?;
+                Ok(Value::Table(Rc::new(table.rows(&kept))))
             }
         }
     }

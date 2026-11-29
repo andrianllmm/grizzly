@@ -18,11 +18,13 @@ mod evaluator;
 mod function;
 mod keyword;
 mod native;
+mod params;
 mod parser;
 mod pipeline;
 mod repl;
 mod scanner;
 mod stage;
+mod table;
 mod token;
 mod value;
 
