@@ -18,6 +18,7 @@ mod evaluator;
 mod function;
 mod keyword;
 mod native;
+mod params;
 mod parser;
 mod pipeline;
 mod repl;

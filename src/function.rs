@@ -4,6 +4,7 @@ use crate::ast::{Lambda, LambdaBody};
 use crate::callable::Callable;
 use crate::environment::Environment;
 use crate::evaluator::{Interpreter, RuntimeError};
+use crate::params::Arguments;
 use crate::token::Token;
 use crate::value::Value;
 use std::cell::RefCell;
@@ -27,14 +28,14 @@ impl Callable for Function {
         &self,
         interpreter: &mut Interpreter,
         _paren: &Token,
-        arguments: Vec<Option<Value>>,
+        arguments: Arguments,
     ) -> Result<Value, RuntimeError> {
         // Fresh per call, so locals never carry over between calls and
         // recursive calls each get their own parameters.
         let environment = Rc::new(RefCell::new(Environment::with_enclosing(Rc::clone(
             &self.closure,
         ))));
-        for (param, argument) in self.lambda.params.iter().zip(arguments) {
+        for (param, argument) in self.lambda.params.iter().zip(arguments.into_values()) {
             let value = match (argument, &param.default) {
                 (Some(value), _) => value,
                 // Evaluated now, in the call's environment, so it sees the

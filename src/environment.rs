@@ -35,6 +35,12 @@ impl Environment {
         }
     }
 
+    /// Removes every binding in this scope, keeping its capacity, so the
+    /// scope can be reused as if new.
+    pub fn clear(&mut self) {
+        self.values.clear();
+    }
+
     /// Binds `name` in this scope, shadowing any outer binding.
     /// Used for parameters, which are always local to their call.
     pub fn define(&mut self, name: &str, value: Value) {

@@ -1,6 +1,7 @@
 //! Syntax tree built by the parser.
 
 use crate::token::Token;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 /// The root of the tree: every statement in source order.
@@ -133,4 +134,98 @@ pub enum LiteralValue {
     Str(String),
     Bool(bool),
     Null,
+}
+
+impl Expr {
+    /// Every identifier written anywhere in the expression, including inside
+    /// lambdas, as a variable, an assignment target, or a parameter.
+    ///
+    /// An over-approximation of the names it can read or write, so binding
+    /// only these columns gives the same result as binding every column.
+    pub fn names(&self) -> HashSet<&str> {
+        let mut names = HashSet::new();
+        self.collect_names(&mut names);
+        names
+    }
+
+    fn collect_names<'a>(&'a self, names: &mut HashSet<&'a str>) {
+        match self {
+            Expr::Literal { .. } => {}
+            Expr::Variable { name } => {
+                names.insert(name.lexeme());
+            }
+            Expr::Binary { left, right, .. } => {
+                left.collect_names(names);
+                right.collect_names(names);
+            }
+            Expr::Unary { right, .. } => right.collect_names(names),
+            Expr::Grouping { expression } => expression.collect_names(names),
+            Expr::Call {
+                callee, arguments, ..
+            } => {
+                callee.collect_names(names);
+                for argument in arguments {
+                    argument.value.collect_names(names);
+                }
+            }
+            Expr::List { elements } => elements.iter().for_each(|e| e.collect_names(names)),
+            Expr::Table { rows, .. } => rows.iter().flatten().for_each(|e| e.collect_names(names)),
+            Expr::Assign { name, value } | Expr::CompoundAssign { name, value, .. } => {
+                names.insert(name.lexeme());
+                value.collect_names(names);
+            }
+            Expr::Lambda(lambda) => {
+                for param in &lambda.params {
+                    names.insert(param.name.lexeme());
+                    if let Some(default) = &param.default {
+                        default.collect_names(names);
+                    }
+                }
+                match &lambda.body {
+                    LambdaBody::Expression(expr) => expr.collect_names(names),
+                    LambdaBody::Block(statements) => {
+                        statements.iter().for_each(|s| s.collect_names(names))
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Stmt {
+    fn collect_names<'a>(&'a self, names: &mut HashSet<&'a str>) {
+        match self {
+            Stmt::Expression(expr) => expr.collect_names(names),
+            Stmt::Block(statements) => statements.iter().for_each(|s| s.collect_names(names)),
+            Stmt::If {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                condition.collect_names(names);
+                then_branch.collect_names(names);
+                if let Some(else_branch) = else_branch {
+                    else_branch.collect_names(names);
+                }
+            }
+            Stmt::While { condition, body } => {
+                condition.collect_names(names);
+                body.collect_names(names);
+            }
+            Stmt::For {
+                name,
+                iterable,
+                body,
+            } => {
+                names.insert(name.lexeme());
+                iterable.collect_names(names);
+                body.iter().for_each(|s| s.collect_names(names));
+            }
+            Stmt::Return { value, .. } => {
+                if let Some(value) = value {
+                    value.collect_names(names);
+                }
+            }
+        }
+    }
 }

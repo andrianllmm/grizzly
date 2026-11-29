@@ -71,6 +71,11 @@ impl Table {
         &self.columns
     }
 
+    /// The position of the column called `name`, or `None` if there's none.
+    pub fn index_of(&self, name: &str) -> Option<usize> {
+        self.names.iter().position(|n| n == name)
+    }
+
     /// Number of rows.
     pub fn len(&self) -> usize {
         self.columns.first().map_or(0, |c| c.len())

@@ -2,6 +2,7 @@
 
 use crate::callable::Callable;
 use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind};
+use crate::params::{Arguments, Param};
 use crate::token::Token;
 use crate::value::Value;
 use std::rc::Rc;
@@ -45,12 +46,15 @@ impl Native {
         }
     }
 
-    /// How many arguments a call must pass.
-    pub fn arity(&self) -> usize {
+    /// How each parameter takes its argument. The call path matches and
+    /// checks arguments against these before `call` runs.
+    pub fn params(&self) -> &'static [Param] {
+        const VALUE: &[Param] = &[Param::value("value")];
+        const APPEND: &[Param] = &[Param::value("list"), Param::value("value")];
         match self {
-            Native::Append => 2,
+            Native::Append => APPEND,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
-                1
+                VALUE
             }
         }
     }
@@ -62,14 +66,10 @@ impl Callable for Native {
         &self,
         interpreter: &mut Interpreter,
         paren: &Token,
-        arguments: Vec<Option<Value>>,
+        arguments: Arguments,
     ) -> Result<Value, RuntimeError> {
-        let arguments: Vec<Value> = arguments
-            .into_iter()
-            .map(|argument| argument.expect("natives have no defaults"))
-            .collect();
         let error = |kind| RuntimeError::new(paren, kind);
-        let argument = &arguments[0];
+        let argument = arguments.value(0);
         match self {
             Native::Print => {
                 interpreter.print(argument);
@@ -101,7 +101,7 @@ impl Callable for Native {
                 };
                 // A copy, so the original list is left unchanged.
                 let mut elements = elements.as_ref().clone();
-                elements.push(arguments[1].clone());
+                elements.push(arguments.value(1).clone());
                 Ok(Value::List(Rc::new(elements)))
             }
         }
