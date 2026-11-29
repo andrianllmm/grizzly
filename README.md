@@ -435,7 +435,7 @@ Planned for Lab 5, not built yet: the `if ... then ... else` expression form, `m
 
 ### Tables
 
-The verbs are planned, not built yet; the call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+`filter` is built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
