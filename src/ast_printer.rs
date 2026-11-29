@@ -132,5 +132,8 @@ pub fn print(expr: &Expr) -> String {
             };
             format!("(lambda ({}) {})", params.join(" "), body)
         }
+        Expr::IfThen { condition, then_branch, else_branch } => {
+            format!("(ifthen {} {} {})", print(condition), print(then_branch), print(else_branch))
+        }
     }
 }
