@@ -435,7 +435,7 @@ Planned for Lab 5, not built yet: the `if ... then ... else` expression form, `m
 
 ### Tables
 
-Planned, not built yet. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+The verbs are planned, not built yet; the call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
@@ -478,7 +478,9 @@ A parameter can be variadic (`select(t, cols...)`) or optional (`sort`'s directi
 - In a named row parameter (`add_col`, `update_col`, `summarize`) the name is the column to create or replace and the expression is a row expression. `rename(t, dept: department)` takes column names on both sides
 - A name the native doesn't take, e.g. `join(t, u, key: id)` or `print(x: 1)`, is `Unknown argument 'key'`, and a missing required one is `Missing argument 'on'` (exit 70)
 - A name given twice is `Duplicate argument 'x'` (exit 70)
-- Arity counts positional arguments only. A variadic native's mismatch reads `Expected at least 2 arguments but got 1.`
+- Arity counts positional arguments only. A variadic native's mismatch reads `Expected at least 2 arguments but got 1.`, and too many for one with optional parameters reads `Expected at most 3 arguments but got 4.`
+- Names are checked before the count, so `print(x: 1)` is `Unknown argument 'x'`, not an arity mismatch
+- Arguments are evaluated left to right, positional then named, after every check passes
 
 #### Group context
 
