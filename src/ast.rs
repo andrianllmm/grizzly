@@ -94,9 +94,17 @@ pub struct Argument {
 /// A lambda's parameters and body.
 #[derive(Debug, PartialEq)]
 pub struct Lambda {
-    /// Parameter names in order. Empty for `() -> ...`.
-    pub params: Vec<Token>,
+    /// Parameters in order. Empty for `() -> ...`.
+    pub params: Vec<Parameter>,
     pub body: LambdaBody,
+}
+
+/// One lambda parameter: `name`, or `name = default`.
+#[derive(Debug, PartialEq)]
+pub struct Parameter {
+    pub name: Token,
+    /// Evaluated at each call that leaves the parameter out.
+    pub default: Option<Expr>,
 }
 
 /// What follows a lambda's `->`.

@@ -1,6 +1,6 @@
 //! Tree-walking evaluator that turns expressions into values.
 
-use crate::ast::{Argument, Expr, Stmt};
+use crate::ast::{Argument, Expr, Parameter, Stmt};
 use crate::callable::Callable;
 use crate::environment::Environment;
 use crate::function::Function;
@@ -52,6 +52,10 @@ pub enum RuntimeErrorKind {
     StackOverflow,
     /// A call passed the wrong number of arguments, e.g. `print()`.
     ArityMismatch { expected: usize, found: usize },
+    /// Too few positional arguments for a lambda with defaults.
+    TooFewArguments { expected: usize, found: usize },
+    /// Too many positional arguments for a lambda with defaults.
+    TooManyArguments { expected: usize, found: usize },
     /// A native got an argument of the wrong type, e.g. `length(1)`.
     /// `expected` names what it takes, e.g. `"a string"`.
     WrongArgumentType { expected: &'static str },
@@ -59,8 +63,10 @@ pub enum RuntimeErrorKind {
     ConversionFailed { text: String, target: &'static str },
     /// A named argument the callee doesn't take, e.g. `print(x: 1)`.
     UnknownArgument,
-    /// A named argument passed to a lambda, e.g. `f(x: 1)`.
-    NamedArgumentToFunction,
+    /// A name given twice in one call, e.g. `f(a: 1, a: 2)` or `f(1, a: 2)`.
+    DuplicateArgument,
+    /// A required parameter left out of a call with named arguments, e.g. `f(b: 1)`.
+    MissingArgument(String),
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
 }
@@ -75,6 +81,15 @@ impl Display for RuntimeError {
             RuntimeErrorKind::NotIterable => "Can only loop over a list".to_string(),
             RuntimeErrorKind::ArityMismatch { expected, found } => {
                 format!("Expected {} arguments but got {}.", expected, found)
+            }
+            RuntimeErrorKind::TooFewArguments { expected, found } => {
+                format!(
+                    "Expected at least {} arguments but got {}.",
+                    expected, found
+                )
+            }
+            RuntimeErrorKind::TooManyArguments { expected, found } => {
+                format!("Expected at most {} arguments but got {}.", expected, found)
             }
             RuntimeErrorKind::StackOverflow => "Stack overflow".to_string(),
             RuntimeErrorKind::OperandNotNumber => "Operand must be a number".to_string(),
@@ -91,9 +106,10 @@ impl Display for RuntimeError {
             RuntimeErrorKind::UnknownArgument => {
                 format!("Unknown argument '{}'", self.token.lexeme())
             }
-            RuntimeErrorKind::NamedArgumentToFunction => {
-                "Named arguments only work with built-in functions".to_string()
+            RuntimeErrorKind::DuplicateArgument => {
+                format!("Duplicate argument '{}'", self.token.lexeme())
             }
+            RuntimeErrorKind::MissingArgument(name) => format!("Missing argument '{}'", name),
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
@@ -219,6 +235,15 @@ impl Interpreter {
         statements: &[Stmt],
         environment: Environment,
     ) -> Result<(), RuntimeError> {
+        self.execute_block_in(statements, Rc::new(RefCell::new(environment)))
+    }
+
+    /// Like `execute_block`, but in an environment the caller keeps a handle to.
+    pub fn execute_block_in(
+        &mut self,
+        statements: &[Stmt],
+        environment: Rc<RefCell<Environment>>,
+    ) -> Result<(), RuntimeError> {
         self.with_environment(environment, |interpreter| {
             statements
                 .iter()
@@ -229,41 +254,43 @@ impl Interpreter {
     /// Runs `body` with `environment` as the current scope, then restores the
     /// previous one, even on a runtime error, so the REPL never stays in a
     /// finished block's or call's scope.
+    ///
+    /// Shared, so a caller can keep a handle and bind more names between runs,
+    /// as a call does with its parameters' defaults.
     pub fn with_environment<T>(
         &mut self,
-        environment: Environment,
+        environment: Rc<RefCell<Environment>>,
         body: impl FnOnce(&mut Self) -> Result<T, RuntimeError>,
     ) -> Result<T, RuntimeError> {
-        let previous = std::mem::replace(&mut self.environment, Rc::new(RefCell::new(environment)));
+        let previous = std::mem::replace(&mut self.environment, environment);
         let result = body(self);
         self.environment = previous;
         result
     }
 
-    /// Calls `callee` with already-evaluated `arguments`.
+    /// Calls `callee`, first matching and checking `arguments`.
     ///
-    /// The only place that checks callability and arity, so every kind of
-    /// callable gets the same checks and the same errors.
+    /// The only place that checks callability and arguments, so every kind of
+    /// callable gets the same checks and the same errors. Every check runs
+    /// before any argument is evaluated.
     fn call(
         &mut self,
         callee: Value,
         paren: &Token,
-        arguments: Vec<Value>,
+        arguments: Vec<Pending>,
     ) -> Result<Value, RuntimeError> {
-        let callable: &dyn Callable = match &callee {
-            Value::Native(native) => native,
-            Value::Function(function) => function.as_ref(),
-            _ => return Err(RuntimeError::new(paren, RuntimeErrorKind::NotCallable)),
+        let (callable, arguments): (&dyn Callable, Vec<Option<Value>>) = match &callee {
+            Value::Native(native) => (native, self.bind_native(native.arity(), paren, arguments)?),
+            Value::Function(function) => (
+                function.as_ref(),
+                self.bind_function(&function.lambda.params, paren, arguments)?,
+            ),
+            _ => {
+                // Arguments still run first, as for any call.
+                self.evaluate_all(arguments)?;
+                return Err(RuntimeError::new(paren, RuntimeErrorKind::NotCallable));
+            }
         };
-        if arguments.len() != callable.arity() {
-            return Err(RuntimeError::new(
-                paren,
-                RuntimeErrorKind::ArityMismatch {
-                    expected: callable.arity(),
-                    found: arguments.len(),
-                },
-            ));
-        }
         if self.call_depth >= MAX_CALL_DEPTH {
             return Err(RuntimeError::new(paren, RuntimeErrorKind::StackOverflow));
         }
@@ -279,6 +306,96 @@ impl Interpreter {
             }) => Ok(value),
             other => other,
         }
+    }
+
+    /// A native's arguments: exactly `arity` positional values. No native
+    /// takes a named argument yet.
+    fn bind_native(
+        &mut self,
+        arity: usize,
+        paren: &Token,
+        arguments: Vec<Pending>,
+    ) -> Result<Vec<Option<Value>>, RuntimeError> {
+        if let Some(name) = arguments.iter().find_map(Pending::name) {
+            return Err(RuntimeError::new(name, RuntimeErrorKind::UnknownArgument));
+        }
+        if arguments.len() != arity {
+            return Err(arity_error(paren, arity, Some(arity), arguments.len()));
+        }
+        Ok(self
+            .evaluate_all(arguments)?
+            .into_iter()
+            .map(Some)
+            .collect())
+    }
+
+    /// A lambda's arguments, one per parameter: a value, or `None` for a
+    /// parameter left to its default.
+    ///
+    /// Positional arguments fill parameters in order, and named ones match by
+    /// name.
+    fn bind_function(
+        &mut self,
+        params: &[Parameter],
+        paren: &Token,
+        arguments: Vec<Pending>,
+    ) -> Result<Vec<Option<Value>>, RuntimeError> {
+        let (positional, named) = split_named(arguments);
+
+        let mut targets = Vec::with_capacity(named.len());
+        for argument in &named {
+            let name = argument.name().expect("split by name");
+            let error = |kind| Err(RuntimeError::new(name, kind));
+            let Some(target) = params.iter().position(|p| p.name.lexeme() == name.lexeme()) else {
+                return error(RuntimeErrorKind::UnknownArgument);
+            };
+            // Given twice by name, or both positionally and by name.
+            if target < positional.len() || targets.contains(&target) {
+                return error(RuntimeErrorKind::DuplicateArgument);
+            }
+            targets.push(target);
+        }
+
+        let required = params.iter().filter(|p| p.default.is_none()).count();
+        // Without named arguments, a short call is a count mismatch.
+        let too_few = named.is_empty() && positional.len() < required;
+        if too_few || positional.len() > params.len() {
+            return Err(arity_error(
+                paren,
+                required,
+                Some(params.len()),
+                positional.len(),
+            ));
+        }
+        for (index, param) in params.iter().enumerate() {
+            if param.default.is_none() && index >= positional.len() && !targets.contains(&index) {
+                return Err(RuntimeError::new(
+                    paren,
+                    RuntimeErrorKind::MissingArgument(param.name.lexeme().to_string()),
+                ));
+            }
+        }
+
+        // Positional, then named: the order they're written.
+        let mut values = vec![None; params.len()];
+        for (index, value) in self.evaluate_all(positional)?.into_iter().enumerate() {
+            values[index] = Some(value);
+        }
+        for (value, target) in self.evaluate_all(named)?.into_iter().zip(targets) {
+            values[target] = Some(value);
+        }
+        Ok(values)
+    }
+
+    /// Evaluates every argument, left to right.
+    fn evaluate_all(&mut self, arguments: Vec<Pending>) -> Result<Vec<Value>, RuntimeError> {
+        arguments
+            .into_iter()
+            .map(|argument| match argument {
+                Pending::Piped(value) => Ok(value),
+                Pending::Written(argument) => self.evaluate(&argument.value),
+            })
+            .collect()
     }
 
     /// Pipes `value` into `target`: `x |> f` calls `f(x)`, and `x |> f(a)`
@@ -315,14 +432,9 @@ impl Interpreter {
             } => {
                 // The piped value goes before the written arguments.
                 let callee = self.evaluate(callee)?;
-                reject_named(&callee, arguments)?;
-                let arguments = std::iter::once(Ok(value))
-                    .chain(
-                        arguments
-                            .iter()
-                            .map(|argument| self.evaluate(&argument.value)),
-                    )
-                    .collect::<Result<Vec<_>, _>>()?;
+                let arguments = std::iter::once(Pending::Piped(value))
+                    .chain(arguments.iter().map(Pending::Written))
+                    .collect();
                 // Errors point at the `)`, like a direct call.
                 self.call(callee, paren, arguments)
             }
@@ -330,7 +442,7 @@ impl Interpreter {
             _ => {
                 let callee = self.evaluate(target)?;
                 // No `)`, so errors point at the `|>`.
-                self.call(callee, operator, vec![value])
+                self.call(callee, operator, vec![Pending::Piped(value)])
             }
         }
     }
@@ -352,11 +464,7 @@ impl Interpreter {
                 arguments,
             } => {
                 let callee = self.evaluate(callee)?;
-                reject_named(&callee, arguments)?;
-                let arguments = arguments
-                    .iter()
-                    .map(|argument| self.evaluate(&argument.value))
-                    .collect::<Result<Vec<_>, _>>()?;
+                let arguments = arguments.iter().map(Pending::Written).collect();
                 self.call(callee, paren, arguments)
             }
             Expr::Unary { operator, right } => {
@@ -427,17 +535,53 @@ impl Interpreter {
     }
 }
 
-/// Errors on the first named argument, since no native takes one yet and
-/// lambdas never do.
-fn reject_named(callee: &Value, arguments: &[Argument]) -> Result<(), RuntimeError> {
-    let Some(name) = arguments.iter().find_map(|a| a.name.as_ref()) else {
-        return Ok(());
+/// An argument before it's matched to a parameter: written at the call site,
+/// or piped in, already evaluated.
+enum Pending<'a> {
+    Piped(Value),
+    Written(&'a Argument),
+}
+
+impl Pending<'_> {
+    /// The name before `:`, for a named argument.
+    fn name(&self) -> Option<&Token> {
+        match self {
+            Pending::Written(argument) => argument.name.as_ref(),
+            Pending::Piped(_) => None,
+        }
+    }
+}
+
+/// Splits arguments into positional and named ones. The parser puts named
+/// arguments after every positional one.
+fn split_named(mut arguments: Vec<Pending>) -> (Vec<Pending>, Vec<Pending>) {
+    let split = arguments
+        .iter()
+        .position(|a| a.name().is_some())
+        .unwrap_or(arguments.len());
+    let named = arguments.split_off(split);
+    (arguments, named)
+}
+
+/// The count mismatch for `found` positional arguments, where `required` to
+/// `max` fit (`None`: no upper bound). Exact when the two are equal.
+fn arity_error(paren: &Token, required: usize, max: Option<usize>, found: usize) -> RuntimeError {
+    let kind = match max {
+        Some(max) if max == required => RuntimeErrorKind::ArityMismatch {
+            expected: required,
+            found,
+        },
+        _ if found < required => RuntimeErrorKind::TooFewArguments {
+            expected: required,
+            found,
+        },
+        Some(max) => RuntimeErrorKind::TooManyArguments {
+            expected: max,
+            found,
+        },
+        None => unreachable!("an unbounded count is never too many"),
     };
-    let kind = match callee {
-        Value::Function(_) => RuntimeErrorKind::NamedArgumentToFunction,
-        _ => RuntimeErrorKind::UnknownArgument,
-    };
-    Err(RuntimeError::new(name, kind))
+    RuntimeError::new(paren, kind)
 }
 
 /// Applies a unary operator to an evaluated operand.

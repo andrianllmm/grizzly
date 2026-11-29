@@ -2,7 +2,7 @@
 //!
 //! Each rule method follows its rule from the grammar in the README.
 
-use crate::ast::{Argument, Expr, Lambda, LambdaBody, LiteralValue, Program, Stmt};
+use crate::ast::{Argument, Expr, Lambda, LambdaBody, LiteralValue, Parameter, Program, Stmt};
 use crate::token::{Token, TokenType};
 use std::fmt::{self, Display, Formatter};
 use std::mem::discriminant;
@@ -42,6 +42,8 @@ pub enum ParseErrorKind {
     InvalidReturnLoc,
     /// A positional argument after a named one, e.g. `f(a: 1, 2)`.
     PositionalAfterNamed,
+    /// A parameter without a default after one with, e.g. `(a = 1, b) -> a`.
+    RequiredAfterOptional,
 }
 
 impl Display for ParseError {
@@ -59,6 +61,7 @@ impl Display for ParseError {
             ParseErrorKind::MissingIn => "Missing 'in'",
             ParseErrorKind::InvalidReturnLoc => "Can't return from top level",
             ParseErrorKind::PositionalAfterNamed => "Positional argument after named one",
+            ParseErrorKind::RequiredAfterOptional => "Required parameter after optional one",
         };
         let location = match &self.found {
             Some(lexeme) => format!("'{}'", lexeme),
@@ -371,7 +374,11 @@ impl Parser {
         let params = if self.match_token(&[TokenType::LParen]).is_some() {
             self.parameters()?
         } else {
-            vec![self.consume(&TokenType::Identifier, ParseErrorKind::MissingParameter)?]
+            let name = self.consume(&TokenType::Identifier, ParseErrorKind::MissingParameter)?;
+            vec![Parameter {
+                name,
+                default: None,
+            }]
         };
         self.consume(&TokenType::LambdaArrow, ParseErrorKind::UnexpectedToken)?;
 
@@ -388,16 +395,33 @@ impl Parser {
         Ok(Expr::Lambda(Rc::new(Lambda { params, body })))
     }
 
-    /// `parameters → IDENTIFIER ( "," IDENTIFIER )*`, then the closing `)`,
+    /// `parameters → parameter ( "," parameter )*`, then the closing `)`,
     /// with the `(` already consumed.
-    fn parameters(&mut self) -> Result<Vec<Token>, ParseError> {
-        let mut params = Vec::new();
+    ///
+    /// `parameter → IDENTIFIER ( "=" expression )?`. Once one parameter has a
+    /// default, every later one must too.
+    fn parameters(&mut self) -> Result<Vec<Parameter>, ParseError> {
+        let mut params: Vec<Parameter> = Vec::new();
         // `()` takes no parameters. Otherwise every `,` must be followed by a
         // name, so a trailing comma like `(a, )` is an error.
         if !self.check(&TokenType::RParen) {
             loop {
-                params
-                    .push(self.consume(&TokenType::Identifier, ParseErrorKind::MissingParameter)?);
+                let name =
+                    self.consume(&TokenType::Identifier, ParseErrorKind::MissingParameter)?;
+                let default = if self.match_token(&[TokenType::Assign]).is_some() {
+                    Some(self.expression()?)
+                } else {
+                    None
+                };
+                let after_optional = params.last().is_some_and(|p| p.default.is_some());
+                if after_optional && default.is_none() {
+                    return Err(ParseError {
+                        line: name.line(),
+                        kind: ParseErrorKind::RequiredAfterOptional,
+                        found: Some(name.lexeme().to_string()),
+                    });
+                }
+                params.push(Parameter { name, default });
                 if self.match_token(&[TokenType::Comma]).is_none() {
                     break;
                 }

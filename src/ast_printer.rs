@@ -106,7 +106,15 @@ pub fn print(expr: &Expr) -> String {
         // `(lambda (a b) body)`. Parameters are grouped in their own list,
         // so `()` marks a lambda with none.
         Expr::Lambda(lambda) => {
-            let params: Vec<&str> = lambda.params.iter().map(|p| p.lexeme()).collect();
+            // A parameter with a default prints as `(= b 1)`.
+            let params: Vec<String> = lambda
+                .params
+                .iter()
+                .map(|p| match &p.default {
+                    Some(default) => format!("(= {} {})", p.name.lexeme(), print(default)),
+                    None => p.name.lexeme().to_string(),
+                })
+                .collect();
             let body = match &lambda.body {
                 LambdaBody::Expression(expr) => print(expr),
                 LambdaBody::Block(statements) => print_block(statements),

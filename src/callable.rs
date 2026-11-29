@@ -7,15 +7,14 @@ use crate::value::Value;
 
 /// Something a call expression can invoke: a native like `print`, or a `Function`.
 pub trait Callable {
-    /// How many arguments a call must pass.
-    fn arity(&self) -> usize;
-
-    /// Runs the callable. The caller has already checked `arity`.
+    /// Runs the callable. The caller has already matched and checked
+    /// `arguments`: one per parameter, `None` where a lambda's parameter is
+    /// left to its default. Natives have no defaults, so theirs are all `Some`.
     /// `paren` is the call site, for errors raised inside the call.
     fn call(
         &self,
         interpreter: &mut Interpreter,
         paren: &Token,
-        arguments: Vec<Value>,
+        arguments: Vec<Option<Value>>,
     ) -> Result<Value, RuntimeError>;
 }
