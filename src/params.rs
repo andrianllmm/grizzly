@@ -38,6 +38,15 @@ impl Param {
             shape: Shape::Required,
         }
     }
+
+    /// A variadic positional parameter taking at least one column name.
+    pub const fn columns(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::Variadic { min: 1 },
+        }
+    }
 }
 
 /// What the native receives for an argument.

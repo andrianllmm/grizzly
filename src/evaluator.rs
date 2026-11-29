@@ -76,7 +76,6 @@ pub enum RuntimeErrorKind {
     /// An option parameter got something other than one of its words.
     ExpectedOneOf(&'static [&'static str]),
     /// A column name the table doesn't have.
-    #[expect(dead_code, reason = "used by the table verbs after filter")]
     UnknownColumn,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
@@ -745,7 +744,6 @@ impl Pending<'_> {
 }
 
 /// The position of the column `name` names in `table`, or `Unknown column`.
-#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub fn column_index(table: &Table, name: &Token) -> Result<usize, RuntimeError> {
     table
         .index_of(name.lexeme())

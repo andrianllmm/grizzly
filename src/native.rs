@@ -1,8 +1,9 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
 use crate::callable::Callable;
-use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, is_truthy};
-use crate::params::{Arguments, Param};
+use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_truthy};
+use crate::params::{Arg, Arguments, Param};
+use crate::table::TableError;
 use crate::token::Token;
 use crate::value::Value;
 use std::rc::Rc;
@@ -24,11 +25,15 @@ pub enum Native {
     Append,
     /// `filter(t, expr)`: the rows of `t` where `expr` is truthy.
     Filter,
+    /// `select(t, col...)`: those columns of `t`, in the order given.
+    Select,
+    /// `drop(t, col...)`: every other column of `t`, in table order.
+    Drop,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 7] = [
+    pub const ALL: [Native; 9] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -36,6 +41,8 @@ impl Native {
         Native::ToFloat,
         Native::Append,
         Native::Filter,
+        Native::Select,
+        Native::Drop,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -47,6 +54,8 @@ impl Native {
             Native::ToFloat => "to_float",
             Native::Append => "append",
             Native::Filter => "filter",
+            Native::Select => "select",
+            Native::Drop => "drop",
         }
     }
 
@@ -56,9 +65,11 @@ impl Native {
         const VALUE: &[Param] = &[Param::value("value")];
         const APPEND: &[Param] = &[Param::value("list"), Param::value("value")];
         const FILTER: &[Param] = &[Param::value("t"), Param::row("condition")];
+        const COLUMNS: &[Param] = &[Param::value("t"), Param::columns("cols")];
         match self {
             Native::Append => APPEND,
             Native::Filter => FILTER,
+            Native::Select | Native::Drop => COLUMNS,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
                 VALUE
             }
@@ -125,8 +136,48 @@ impl Callable for Native {
                 })?;
                 Ok(Value::Table(Rc::new(table.rows(&kept))))
             }
+            Native::Select => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let mut picked = Vec::new();
+                for name in column_names(arguments.many(1)) {
+                    let index = column_index(table, name)?;
+                    if picked.contains(&index) {
+                        return Err(RuntimeError::new(
+                            name,
+                            RuntimeErrorKind::InvalidTable(TableError::DuplicateColumn(
+                                name.lexeme().to_string(),
+                            )),
+                        ));
+                    }
+                    picked.push(index);
+                }
+                Ok(Value::Table(Rc::new(table.pick(&picked))))
+            }
+            Native::Drop => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let mut dropped = Vec::new();
+                for name in column_names(arguments.many(1)) {
+                    dropped.push(column_index(table, name)?);
+                }
+                let kept: Vec<usize> = (0..table.names().len())
+                    .filter(|i| !dropped.contains(i))
+                    .collect();
+                Ok(Value::Table(Rc::new(table.pick(&kept))))
+            }
         }
     }
+}
+
+/// The identifiers of a variadic column parameter's arguments.
+fn column_names(args: &[Arg]) -> impl Iterator<Item = &Token> {
+    args.iter().map(|arg| match arg {
+        Arg::Column(name) => name,
+        _ => unreachable!("a column parameter takes column names"),
+    })
 }
 
 /// The text of a `Str` argument, or an error for any other type.
