@@ -1,0 +1,9 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+limit = 50000;
+print(length(filter(t, salary > limit)));   # expect: 2
+for d in ["eng", "ops"] {
+    print(length(filter(t, dept == d)));    # expect: 2
+                                            # expect: 1
+}
+earns_over = (t, amount) -> filter(t, salary > amount);
+print(length(earns_over(t, 55000)));        # expect: 1

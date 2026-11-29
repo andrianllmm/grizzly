@@ -1,0 +1,4 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+dept = "ops";
+print(length(filter(t, dept == "eng")));   # expect: 2
+print(dept);                               # expect: ops

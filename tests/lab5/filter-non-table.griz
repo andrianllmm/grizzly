@@ -1,0 +1,1 @@
+filter([1, 2], true);   # expect runtime error: Argument must be a table

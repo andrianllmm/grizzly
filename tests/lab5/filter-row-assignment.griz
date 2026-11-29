@@ -1,0 +1,6 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+seen = 0;
+filter(t, seen += 1);
+print(seen);                    # expect: 3
+filter(t, fresh = 1);
+print(fresh);                   # expect runtime error: Undefined variable 'fresh'

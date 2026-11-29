@@ -1,0 +1,7 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print((t |> filter(dept == "eng")) == filter(t, dept == "eng"));   # expect: true
+print(t |> filter(dept == "eng") |> filter(salary < 60000));     # expect: name | dept | salary
+                                                                 # expect: -----+------+-------
+                                                                 # expect: Cy   | eng  | 55000
+t |= filter(salary > 50000);
+print(length(t));                                                # expect: 2
