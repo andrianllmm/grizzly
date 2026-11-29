@@ -1,7 +1,7 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
 use crate::callable::Callable;
-use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind};
+use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, is_truthy};
 use crate::params::{Arguments, Param};
 use crate::token::Token;
 use crate::value::Value;
@@ -22,17 +22,20 @@ pub enum Native {
     ToFloat,
     /// `append(list, value)`: a new list with `value` added at the end.
     Append,
+    /// `filter(t, expr)`: the rows of `t` where `expr` is truthy.
+    Filter,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 6] = [
+    pub const ALL: [Native; 7] = [
         Native::Print,
         Native::ToString,
         Native::Length,
         Native::ToInt,
         Native::ToFloat,
         Native::Append,
+        Native::Filter,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -43,6 +46,7 @@ impl Native {
             Native::ToInt => "to_int",
             Native::ToFloat => "to_float",
             Native::Append => "append",
+            Native::Filter => "filter",
         }
     }
 
@@ -51,8 +55,10 @@ impl Native {
     pub fn params(&self) -> &'static [Param] {
         const VALUE: &[Param] = &[Param::value("value")];
         const APPEND: &[Param] = &[Param::value("list"), Param::value("value")];
+        const FILTER: &[Param] = &[Param::value("t"), Param::row("condition")];
         match self {
             Native::Append => APPEND,
+            Native::Filter => FILTER,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
                 VALUE
             }
@@ -103,6 +109,21 @@ impl Callable for Native {
                 let mut elements = elements.as_ref().clone();
                 elements.push(arguments.value(1).clone());
                 Ok(Value::List(Rc::new(elements)))
+            }
+            Native::Filter => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // Top to bottom, so the condition sees rows in order; with no
+                // rows it never runs.
+                let mut kept = Vec::new();
+                interpreter.eval_rows(arguments.row(1), table, |row, value| {
+                    if is_truthy(&value) {
+                        kept.push(row);
+                    }
+                    Ok(())
+                })?;
+                Ok(Value::Table(Rc::new(table.rows(&kept))))
             }
         }
     }

@@ -76,6 +76,20 @@ impl Table {
         self.names.iter().position(|n| n == name)
     }
 
+    /// A table of just the rows at `indices`, in that order. Can't break the
+    /// invariants, so it skips `Table::new`'s checks.
+    pub fn rows(&self, indices: &[usize]) -> Table {
+        let columns = self
+            .columns
+            .iter()
+            .map(|column| Rc::new(indices.iter().map(|&i| column[i].clone()).collect()))
+            .collect();
+        Table {
+            names: self.names.clone(),
+            columns,
+        }
+    }
+
     /// Number of rows.
     pub fn len(&self) -> usize {
         self.columns.first().map_or(0, |c| c.len())

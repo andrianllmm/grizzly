@@ -29,11 +29,20 @@ impl Param {
             shape: Shape::Required,
         }
     }
+
+    /// A required positional parameter taking a row expression.
+    pub const fn row(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Row,
+            shape: Shape::Required,
+        }
+    }
 }
 
 /// What the native receives for an argument.
 #[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "used by the table verbs, the first being filter")]
+#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub enum Kind {
     /// The evaluated argument, as for any call.
     Value,
@@ -51,7 +60,7 @@ pub enum Kind {
 /// at most one `Variadic`. The first parameter takes a `Value`, since a piped
 /// value always lands there.
 #[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "used by the table verbs, the first being filter")]
+#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub enum Shape {
     /// Exactly one positional argument.
     Required,
@@ -79,7 +88,6 @@ pub enum Arg {
 /// A row expression: the syntax plus the call site's environment, so it can
 /// run once per row, or be handed on, after the call that captured it.
 #[derive(Debug, Clone)]
-#[expect(dead_code, reason = "used by the table verbs, the first being filter")]
 pub struct RowExpr {
     pub expr: Rc<Expr>,
     pub environment: Rc<RefCell<Environment>>,
@@ -130,7 +138,7 @@ impl Arguments {
     }
 }
 
-#[expect(dead_code, reason = "used by the table verbs, the first being filter")]
+#[expect(dead_code, reason = "used by the table verbs after filter")]
 impl Arguments {
     /// A single-argument slot's argument, or `None` if it was left out.
     pub fn one(&self, index: usize) -> Option<&Arg> {

@@ -76,7 +76,7 @@ pub enum RuntimeErrorKind {
     /// An option parameter got something other than one of its words.
     ExpectedOneOf(&'static [&'static str]),
     /// A column name the table doesn't have.
-    #[expect(dead_code, reason = "used by the table verbs, the first being filter")]
+    #[expect(dead_code, reason = "used by the table verbs after filter")]
     UnknownColumn,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
@@ -299,7 +299,6 @@ impl Interpreter {
     /// is reused across rows while nothing holds on to it, so a row costs
     /// what its expression uses, not the table's width. A lambda that
     /// captured a row's environment keeps it, and the next row gets a new one.
-    #[expect(dead_code, reason = "used by the table verbs, the first being filter")]
     pub fn eval_rows(
         &mut self,
         row: &RowExpr,
@@ -746,7 +745,7 @@ impl Pending<'_> {
 }
 
 /// The position of the column `name` names in `table`, or `Unknown column`.
-#[expect(dead_code, reason = "used by the table verbs, the first being filter")]
+#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub fn column_index(table: &Table, name: &Token) -> Result<usize, RuntimeError> {
     table
         .index_of(name.lexeme())
@@ -950,7 +949,7 @@ fn int_pow(n: i64, m: i64) -> Option<i64> {
 }
 
 /// Whether a value counts as true: zero, `null`, `false`, `""`, and `[]` don't.
-fn is_truthy(val: &Value) -> bool {
+pub fn is_truthy(val: &Value) -> bool {
     match val {
         Value::Int(n) => *n != 0,
         Value::Float(f) => *f != 0.0,
