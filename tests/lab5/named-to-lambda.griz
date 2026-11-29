@@ -1,0 +1,2 @@
+f = x -> x;
+f(x: 1);      # expect runtime error: Named arguments only work with built-in functions
