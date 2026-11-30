@@ -311,7 +311,7 @@ impl Parser {
             return self.lambda();
         }
 
-        // Same case with lambda. Checked before `pipe` and after lambda. 
+        // Same case with lambda. Checked before `pipe` and after lambda.
         // issuess with lambda
         if self.match_token(&[TokenType::If]).is_some() {
             return self.ifthen();

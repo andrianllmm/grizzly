@@ -723,8 +723,18 @@ impl Interpreter {
 
                 Ok(new_val)
             }
-            Expr::IfThen { condition: _, then_branch: _, else_branch: _ } => {
-                todo!("implement ifthen arm")
+            Expr::IfThen {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                // Only the chosen branch runs. Each branch is a block, so it
+                // gets its own child environment.
+                if is_truthy(&self.evaluate(condition)?) {
+                    Ok(self.evaluate(then_branch)?)
+                } else {
+                    Ok(self.evaluate(else_branch)?)
+                }
             }
         }
     }
