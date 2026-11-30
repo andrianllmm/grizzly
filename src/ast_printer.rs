@@ -150,20 +150,24 @@ pub fn print(expr: &Expr) -> String {
         } => {
             let cases: Vec<String> = cases
                 .iter()
-                .map(|case| format!("(case {} {}", print(&case.pattern), print(&case.expression)))
+                .map(|case| {
+                    format!(
+                        "(case {} {})",
+                        print(&case.pattern),
+                        print(&case.expression)
+                    )
+                })
                 .collect();
 
-            let else_branch_expression = match else_branch {
-                Some(value) => print(value),
-                None => "".to_string()
-            };
-
-            format!(
-                "(match {} {} {} )",
-                print(value),
-                cases.join(" "),
-                else_branch_expression
-            )
+            match else_branch {
+                Some(expression) => format!(
+                    "(match {} {} (else {}))",
+                    print(value),
+                    cases.join(" "),
+                    print(expression)
+                ),
+                None => format!("(match {} {})", print(value), cases.join(" ")),
+            }
         }
         Expr::Pattern { operator, body } => {
             format!("{} {}", operator.lexeme(), print(body))
