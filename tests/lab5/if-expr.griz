@@ -1,0 +1,15 @@
+x = if true then true else false;
+print(x);   # expect: true
+x = if false then true else false;
+print(x);   # expect: false
+
+y = 0;
+while (y < 4) {
+    z = if y < 2 then if y == 0 then 0 else 1 else if y == 2 then 2 else 3;
+    print(z);
+    y = y + 1;
+}
+# expect: 0
+# expect: 1
+# expect: 2
+# expect: 3
