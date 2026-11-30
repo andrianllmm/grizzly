@@ -1,0 +1,4 @@
+x = match value {
+    case <= 1 => 1
+    else => 0
+};

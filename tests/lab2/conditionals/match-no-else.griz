@@ -1,0 +1,3 @@
+match work {
+    case == "office" => "accountant"
+};
