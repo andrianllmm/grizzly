@@ -1,0 +1,16 @@
+# Verbs are ordinary functions, so you can build your own.
+staff = table [
+  name  | dept    | salary,
+  "Ana" | "eng"   | 60000,
+  "Bo"  | "eng"   | 45000,
+  "Cy"  | "sales" | 70000
+];
+
+earns_over = (t, amount) -> filter(t, salary > amount);
+in_dept = (t, d) -> filter(t, dept == d);
+
+print(staff |> earns_over(50000) |> in_dept("eng"));
+
+# `|=` pipes a binding back into itself.
+staff |= earns_over(40000);
+print(length(staff));

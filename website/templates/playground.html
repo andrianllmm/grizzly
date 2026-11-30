@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}{{ config.title }} {{ page.title }}{% endblock %}
+{% block description %}{{ page.description }}{% endblock %}
+{% block head %}<script src="{{ get_url(path='playground.js') }}" defer></script>{% endblock %}
+
+{% block content %}
+<main class="wrap playground" id="playground"
+  data-worker="{{ get_url(path='worker.js') }}"
+  data-examples="{{ get_url(path='examples') }}">
+  <div class="toolbar">
+    <select id="example" aria-label="Example">
+      <option value="" hidden>Your code</option>
+      {% for e in config.extra.examples %}<option value="{{ e.file }}">{{ e.title }}</option>{% endfor %}
+    </select>
+    <select id="mode" aria-label="Mode">
+      <option value="0">Output</option>
+      <option value="3">Values</option>
+      <option value="1">Tokens</option>
+      <option value="2">Syntax tree</option>
+    </select>
+    <button id="run" class="btn primary">Run <kbd>Ctrl ↵</kbd></button>
+    <button id="share" class="btn">Share</button>
+  </div>
+  <div class="panes">
+    <div class="pane">
+      <div class="pane-head">Source</div>
+      <div class="editor">
+        <pre id="highlight" aria-hidden="true"></pre>
+        <textarea id="source" spellcheck="false" wrap="off" aria-label="Source"></textarea>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-head">Output <span id="status" class="status"></span></div>
+      <pre id="output" aria-live="polite"></pre>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block footer %}{% endblock %}

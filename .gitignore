@@ -1,2 +1,8 @@
 /target/
 /run_tests.py
+/website/public/
+/website/content/docs.md
+/website/static/grizzly.wasm
+/website/static/logo.svg
+/website/static/logo.png
+/website/playground/target/

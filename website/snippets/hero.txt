@@ -1,0 +1,4 @@
+name | dept  | salary
+-----+-------+-------
+Ana  | eng   | 60000
+Cy   | sales | 70000

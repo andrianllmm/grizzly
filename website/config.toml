@@ -1,0 +1,17 @@
+base_url = "https://andrianllmm.github.io/grizzly"
+title = "Grizzly"
+description = "Grizzly is a small language for transforming tabular data with pipelines that read top to bottom."
+
+[extra]
+repo = "https://github.com/andrianllmm/grizzly"
+authors = "Andrian Lloyd Maagma and Julian Hanns Medalla"
+vscode = "https://marketplace.visualstudio.com/items?itemName=andrianllmm.grizzly"
+
+# Playground examples, in dropdown order. Each is `static/examples/<file>.griz`.
+examples = [
+  { file = "filter", title = "Filter a table" },
+  { file = "wrap", title = "Wrap a verb" },
+  { file = "closures", title = "Closures" },
+  { file = "control", title = "Control flow" },
+  { file = "scope", title = "Scope" },
+]
