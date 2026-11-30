@@ -80,8 +80,49 @@ function setUpTabs() {
   }
 }
 
+// Wide tables scroll inside their own box instead of widening the page.
+function wrapTables() {
+  for (const table of document.querySelectorAll(".prose table")) {
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    table.replaceWith(wrap);
+    wrap.append(table);
+  }
+}
+
+// Marks the docs sidebar link for the section being read.
+function setUpToc() {
+  const toc = document.querySelector(".toc");
+  if (!toc) return;
+  if (matchMedia("(max-width: 960px)").matches) toc.querySelector("details").open = false;
+
+  const links = new Map([...toc.querySelectorAll("a")].map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
+  const headings = [...links.keys()].map((id) => document.getElementById(id)).filter(Boolean);
+  const mark = () => {
+    // The last heading scrolled past the top of the viewport is the current section.
+    const line = parseInt(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    let current = headings[0];
+    for (const h of headings) if (h.getBoundingClientRect().top <= line + 1) current = h;
+    for (const [id, a] of links) a.classList.toggle("active", id === current?.id);
+  };
+  addEventListener("scroll", mark, { passive: true });
+  mark();
+}
+
+// Clicking the hero logo replays its pop-out animation.
+function setUpLogo() {
+  const logo = document.querySelector(".bear-logo");
+  logo?.addEventListener("click", () => {
+    logo.classList.remove("play");
+    void logo.getBoundingClientRect(); // Restarts the animation.
+    logo.classList.add("play");
+  });
+}
+
 addEventListener("DOMContentLoaded", () => {
   setUpLogo();
   addCodeActions();
   setUpTabs();
+  wrapTables();
+  setUpToc();
 });

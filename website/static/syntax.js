@@ -57,8 +57,12 @@ function highlight(source, lang = "grizzly") {
   return html + escape(plain);
 }
 
+// Fence names used in Markdown, mapped to a rule set.
+const ALIASES = { grizzly: "grizzly", griz: "grizzly", sql: "sql", python: "python", py: "python" };
+
 addEventListener("DOMContentLoaded", () => {
   for (const code of document.querySelectorAll("code[data-lang]")) {
-    code.innerHTML = highlight(code.textContent, code.dataset.lang);
+    const lang = ALIASES[code.dataset.lang];
+    if (lang) code.innerHTML = highlight(code.textContent, lang);
   }
 });
