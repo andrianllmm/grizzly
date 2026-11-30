@@ -1,0 +1,3 @@
+employees
+  |> add_col(bonus: salary * 0.1)
+  |> filter(bonus > 5000);

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {% set page_title %}{% block title %}{{ config.title }}{% endblock %}{% endset %}
+  {% set page_description %}{% block description %}{{ config.description }}{% endblock %}{% endset %}
+  <title>{{ page_title }}</title>
+  <meta name="description" content="{{ page_description }}">
+  <meta property="og:title" content="{{ page_title }}">
+  <meta property="og:description" content="{{ page_description }}">
+  <meta property="og:image" content="{{ get_url(path='logo.png') }}">
+  <meta name="theme-color" content="#c17b3f">
+  <link rel="icon" href="{{ get_url(path='logo.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="{{ get_url(path='style.css') }}">
+  <script src="{{ get_url(path='theme.js') }}"></script>
+  <script src="{{ get_url(path='syntax.js') }}" defer></script>
+  <script src="{{ get_url(path='site.js') }}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body data-playground="{{ get_url(path='@/playground.md') }}">
+  <nav class="nav">
+    <div class="wrap">
+      <a class="brand" href="{{ get_url(path='@/_index.md') }}"><img src="{{ get_url(path='logo.svg') }}" alt="">Grizzly</a>
+      <div class="links">
+        <a href="{{ config.extra.repo }}#readme">Docs</a>
+        <a href="{{ get_url(path='@/playground.md') }}"{% if current_path == "/playground/" %} aria-current="page"{% endif %}>Playground</a>
+        <a href="{{ config.extra.repo }}">GitHub</a>
+        <button class="icon-btn" id="theme" aria-label="Toggle dark mode" title="Toggle dark mode">◐</button>
+      </div>
+    </div>
+  </nav>
+
+  {% block content %}{% endblock %}
+
+  {% block footer %}
+  <footer class="footer">
+    <div class="wrap">
+      <div>
+        <a class="brand" href="{{ get_url(path='@/_index.md') }}"><img src="{{ get_url(path='logo.svg') }}" alt="">Grizzly</a>
+        <p>By {{ config.extra.authors }}.</p>
+      </div>
+      <div>
+        <h4>Learn</h4>
+        <a href="{{ config.extra.repo }}#readme">Docs</a>
+        <a href="{{ get_url(path='@/playground.md') }}">Playground</a>
+      </div>
+      <div>
+        <h4>Tools</h4>
+        <a href="{{ config.extra.vscode }}">VS Code</a>
+        <a href="{{ config.extra.repo }}/tree/main/editors/jupyter">Jupyter</a>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <a href="{{ config.extra.repo }}">GitHub</a>
+        <a href="{{ config.extra.repo }}/blob/main/CONTRIBUTING.md">Contributing</a>
+      </div>
+    </div>
+  </footer>
+  {% endblock %}
+</body>
+</html>

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Not found · {{ config.title }}{% endblock %}
+
+{% block content %}
+<main class="wrap not-found">
+  {{ <bear /> }}
+  <h1>Nothing in this pipe.</h1>
+  <p class="lead">The page you're looking for doesn't exist.</p>
+  <div class="actions">
+    <a class="btn primary" href="{{ get_url(path='@/_index.md') }}">Home</a>
+    <a class="btn" href="{{ config.extra.repo }}#readme">Docs</a>
+  </div>
+</main>
+{% endblock %}

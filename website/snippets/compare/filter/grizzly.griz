@@ -1,0 +1,3 @@
+staff
+  |> filter(salary > 50000)
+  |> filter(dept != "ops");

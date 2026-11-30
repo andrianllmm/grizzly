@@ -1,0 +1,13 @@
+# Tables are values. Pipe one into a verb.
+staff = table [
+  name  | dept    | salary,
+  "Ana" | "eng"   | 60000,
+  "Bo"  | "eng"   | 45000,
+  "Cy"  | "sales" | 70000,
+  "Di"  | "ops"   | 52000
+];
+
+staff
+  |> filter(salary > 50000)
+  |> filter(dept != "ops")
+  |> print;

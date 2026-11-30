@@ -1,0 +1,4 @@
+employees
+  |> sort(salary, desc)
+  |> head(3)
+  |> select(name, salary);

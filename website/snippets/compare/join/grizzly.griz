@@ -1,0 +1,5 @@
+orders
+  |> join(customers,
+       on: customer_id,
+       how: left)
+  |> select(order_id, name, amount);

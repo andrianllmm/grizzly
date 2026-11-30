@@ -1,0 +1,21 @@
+# Statements end with `;`. Blocks use braces, no parentheses.
+for n in [1, 2, 3, 4, 5] {
+  if n % 2 == 0 {
+    print(to_string(n) ++ " is even");
+  } else {
+    print(to_string(n) ++ " is odd");
+  }
+}
+
+fib = n -> {
+  if n < 2 { return n; }
+  return fib(n - 1) + fib(n - 2);
+};
+
+i = 0;
+fibs = [];
+while i < 10 {
+  fibs = append(fibs, fib(i));
+  i += 1;
+}
+print(fibs);

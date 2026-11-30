@@ -1,0 +1,8 @@
+staff = table [
+  name  | dept    | salary,
+  "Ana" | "eng"   | 60000,
+  "Bo"  | "eng"   | 45000,
+  "Cy"  | "sales" | 70000
+];
+
+staff |> filter(salary > 50000) |> print;

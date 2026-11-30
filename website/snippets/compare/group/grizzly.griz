@@ -1,0 +1,5 @@
+employees
+  |> filter(salary > 40000)
+  |> group_by(dept)
+  |> summarize(total: sum(salary))
+  |> sort(total, desc);
