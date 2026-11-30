@@ -116,7 +116,7 @@ pub enum Expr {
         else_branch: Option<Box<Expr>>,
     },
     Pattern {
-        operator: Token,
+        operator: Option<Token>,
         body: Box<Expr>,
     },
 }

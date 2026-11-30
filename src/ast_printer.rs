@@ -170,7 +170,12 @@ pub fn print(expr: &Expr) -> String {
             }
         }
         Expr::Pattern { operator, body } => {
-            format!("{} {}", operator.lexeme(), print(body))
+            if let Some(op) = operator {
+                format!("{} {}", op.lexeme(), print(body))
+            } else {
+                format!("== {}", print(body))
+            }
+            
         }
     }
 }
