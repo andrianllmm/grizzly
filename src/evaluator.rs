@@ -738,6 +738,12 @@ impl Interpreter {
                     self.evaluate(else_branch)
                 }
             }
+            Expr::Match { .. } => {
+                todo!("implement match match arm")
+            }
+            Expr::Pattern { .. } => {
+                todo!("implment pattern match arm")
+            }
         }
     }
 }
