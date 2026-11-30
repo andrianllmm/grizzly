@@ -2,7 +2,9 @@
 //!
 //! Each rule method follows its rule from the grammar in the README.
 
-use crate::ast::{Argument, Expr, Lambda, LambdaBody, LiteralValue, Parameter, Program, Stmt};
+use crate::ast::{
+    Argument, Case, Expr, Lambda, LambdaBody, LiteralValue, Parameter, Program, Stmt,
+};
 use crate::token::{Token, TokenType};
 use std::fmt::{self, Display, Formatter};
 use std::mem::discriminant;
@@ -42,6 +44,8 @@ pub enum ParseErrorKind {
     MissingThen,
     /// An ifthen expression is missing an else component
     MissingRequiredElse,
+    /// Missing `=>` for a match expression
+    MissingMatchArrow,
     /// A return located outside of a lambda body
     InvalidReturnLoc,
     /// A positional argument after a named one, e.g. `f(a: 1, 2)`.
@@ -74,6 +78,7 @@ impl Display for ParseError {
             ParseErrorKind::MissingIn => f.write_str("Missing 'in'"),
             ParseErrorKind::MissingThen => f.write_str("Missing 'then'"),
             ParseErrorKind::MissingRequiredElse => f.write_str("Missing 'else'"),
+            ParseErrorKind::MissingMatchArrow => f.write_str("Missing '=>'"),
             ParseErrorKind::InvalidReturnLoc => f.write_str("Can't return from top level"),
             ParseErrorKind::MissingTableBracket => f.write_str("Missing '['"),
             ParseErrorKind::MissingColumnName => f.write_str("Missing column name"),
@@ -316,6 +321,9 @@ impl Parser {
         if self.match_token(&[TokenType::If]).is_some() {
             return self.if_then();
         }
+        if self.match_token(&[TokenType::Match]).is_some() {
+            return self.match_expr();
+        }
 
         // parse the left side first
         let mut expr = self.pipe()?;
@@ -471,6 +479,56 @@ impl Parser {
             then_branch,
             else_branch,
         })
+    }
+
+    /// matchExpr → "match" expression "{" ( "case" pattern "=>" expression )* ( "else" "=>" expression )? "}"
+    fn match_expr(&mut self) -> Result<Expr, ParseError> {
+        let value = Box::new(self.expression()?);
+        self.consume(&TokenType::LBrace, ParseErrorKind::MissingBrace)?;
+
+        let mut cases = Vec::new();
+        while self.match_token(&[TokenType::Case]).is_some() {
+            let pattern = Box::new(self.pattern()?);
+            self.consume(&TokenType::MatchArrow, ParseErrorKind::MissingMatchArrow)?;
+            let expression = Box::new(self.expression()?);
+            cases.push(Rc::new(Case {
+                pattern,
+                expression,
+            }));
+        }
+
+        let else_branch = if self.match_token(&[TokenType::Else]).is_some() {
+            self.consume(&TokenType::MatchArrow, ParseErrorKind::MissingMatchArrow)?;
+            Some(Box::new(self.expression()?))
+        } else {
+            None
+        };
+
+        self.consume(&TokenType::RBrace, ParseErrorKind::UnclosedBrace)?;
+
+        Ok(Expr::Match {
+            value,
+            cases,
+            else_branch,
+        })
+    }
+
+    /// pattern → ( "==" | "!=" | "<" | "<=" | ">" | ">=")? term
+    fn pattern(&mut self) -> Result<Expr, ParseError> {
+        let operator = match self.match_token(&[
+            TokenType::Equals,
+            TokenType::NotEquals,
+            TokenType::Less,
+            TokenType::LessEquals,
+            TokenType::More,
+            TokenType::MoreEquals,
+        ]) {
+            Some(token) => Some(token),
+            None => None
+        };
+
+        let body = Box::new(self.term()?);
+        Ok(Expr::Pattern { operator, body })
     }
 
     /// `pipe → logicOr ( "|>" logicOr )*`
