@@ -152,11 +152,17 @@ pub fn print(expr: &Expr) -> String {
                 .iter()
                 .map(|case| format!("(case {} {}", print(&case.pattern), print(&case.expression)))
                 .collect();
+
+            let else_branch_expression = match else_branch {
+                Some(value) => print(value),
+                None => "".to_string()
+            };
+
             format!(
-                "(match {} {} {}",
+                "(match {} {} {} )",
                 print(value),
                 cases.join(" "),
-                print(else_branch)
+                else_branch_expression
             )
         }
         Expr::Pattern { operator, body } => {

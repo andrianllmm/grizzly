@@ -113,7 +113,7 @@ pub enum Expr {
     Match {
         value: Box<Expr>,
         cases: Vec<Rc<Case>>,
-        else_branch: Box<Expr>,
+        else_branch: Option<Box<Expr>>,
     },
     Pattern {
         operator: Token,
@@ -244,7 +244,9 @@ impl Expr {
                     case.pattern.collect_names(names);
                     case.expression.collect_names(names);
                 }
-                else_branch.collect_names(names);
+                if let Some(else_branch) = else_branch {
+                    else_branch.collect_names(names);
+                }
             }
             Expr::Pattern { body, .. } => {
                 body.collect_names(names);
