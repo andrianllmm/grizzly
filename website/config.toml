@@ -1,4 +1,4 @@
-base_url = "https://andrianllmm.github.io/grizzly"
+base_url = "https://grizzly.andrianllmm.dev"
 title = "Grizzly"
 description = "Grizzly is a small language for transforming tabular data with pipelines that read top to bottom."
 
