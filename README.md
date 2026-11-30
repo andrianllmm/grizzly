@@ -61,7 +61,7 @@ Editor support: [VS Code extension](editors/vscode).
 | --------------------  | ------------------------------ |
 | `return`              | Return a value from a function |
 | `if` / `else`         | Conditional                    |
-| `if` / `then` / `else`| In-line conditional
+| `if` / `then` / `else`| In-line conditional            |
 | `match` / `case`      | Multi-branch conditional       |
 | `for` / `in`          | Loop over a `List`             |
 | `while`               | Loop while a condition holds   |
