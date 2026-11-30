@@ -314,7 +314,7 @@ impl Parser {
         // Same case with lambda. Checked before `pipe` and after lambda.
         // issuess with lambda
         if self.match_token(&[TokenType::If]).is_some() {
-            return self.ifthen();
+            return self.if_then();
         }
 
         // parse the left side first
@@ -459,7 +459,7 @@ impl Parser {
 
     /// `ifthen → "if" expression "then" expression "else" expression ";"`
     /// with the "if" already consumed
-    fn ifthen(&mut self) -> Result<Expr, ParseError> {
+    fn if_then(&mut self) -> Result<Expr, ParseError> {
         let condition = Box::new(self.expression()?);
         self.consume(&TokenType::Then, ParseErrorKind::MissingThen)?;
         let then_branch = Box::new(self.expression()?);
