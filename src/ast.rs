@@ -194,6 +194,15 @@ impl Expr {
                     }
                 }
             }
+            Expr::IfThen {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                condition.collect_names(names);
+                then_branch.collect_names(names);
+                else_branch.collect_names(names);
+            }
         }
     }
 }
