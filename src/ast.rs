@@ -148,7 +148,7 @@ pub struct Pattern {
 /// The contents of a case
 #[derive(Debug, PartialEq)]
 pub struct Case {
-    pub pattern: Box<Pattern>,
+    pub pattern: Pattern,
     pub expression: Box<Expr>,
 }
 

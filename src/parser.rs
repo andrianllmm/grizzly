@@ -492,7 +492,7 @@ impl Parser {
 
         let mut cases = Vec::new();
         while self.match_token(&[TokenType::Case]).is_some() {
-            let pattern = Box::new(self.pattern()?);
+            let pattern = self.pattern()?;
             self.consume(&TokenType::MatchArrow, ParseErrorKind::MissingMatchArrow)?;
             let expression = Box::new(self.expression()?);
             cases.push(Rc::new(Case {

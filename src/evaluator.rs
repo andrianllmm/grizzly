@@ -81,6 +81,8 @@ pub enum RuntimeErrorKind {
     ColumnExists,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
+    /// A match with no matches through its cases and has no else branch
+    NoCaseMatched,
 }
 
 impl Display for RuntimeError {
@@ -136,6 +138,7 @@ impl Display for RuntimeError {
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
+            RuntimeErrorKind::NoCaseMatched => "No case matched".to_string(),
         };
         write!(f, "Error at line {}: {}", self.token.line(), message)
     }
@@ -738,11 +741,43 @@ impl Interpreter {
                     self.evaluate(else_branch)
                 }
             }
-            Expr::Match { .. } => {
-                todo!("implement match match arm")
-            }
-            Expr::Pattern { .. } => {
-                todo!("implment pattern match arm")
+            Expr::Match {
+                keyword,
+                value,
+                cases,
+                else_branch,
+            } => {
+                let val = self.evaluate(value)?;
+                let mut succ_case = None;
+
+                for case in cases {
+                    let deref_case = Rc::clone(case);
+
+                    let truth_flag = match &deref_case.pattern.operator {
+                        Some(token) => binary(
+                            val.clone(),
+                            &token,
+                            self.evaluate(&deref_case.pattern.body)?,
+                        ),
+                        None => Ok(Value::Bool(is_equal(
+                            &val,
+                            &self.evaluate(&deref_case.pattern.body)?,
+                        ))),
+                    };
+
+                    if is_truthy(&truth_flag?) {
+                        succ_case = Some(case);
+                        break;
+                    }
+                }
+
+                match succ_case {
+                    Some(case) => Ok(self.evaluate(&case.expression)?),
+                    None => match else_branch {
+                        Some(expr) => Ok(self.evaluate(expr)?),
+                        None => Err(RuntimeError::new(keyword, RuntimeErrorKind::NoCaseMatched)),
+                    },
+                }
             }
         }
     }
@@ -1007,3 +1042,23 @@ fn is_equal(left: &Value, right: &Value) -> bool {
 fn slices_equal(left: &[Value], right: &[Value]) -> bool {
     left.len() == right.len() && left.iter().zip(right).all(|(l, r)| is_equal(l, r))
 }
+
+// fn match_find_case(value: &Value, case: &Case) -> Result<Option<&Case>, RuntimeError> {
+//     let succ_case = match *case.pattern.clone() {
+//         Expr::Pattern { operator, body } => {
+//             let truth_flag = match operator {
+//                 Some(token) => binary(value.clone(), &token, self.evaluate(&body)?),
+//                 None => unreachable!("default token type equals when no comparison given"),
+//             }?;
+
+//             if is_truthy(&truth_flag) {
+//                 Some(case)
+//             } else {
+//                 None
+//             }
+//         }
+//         _ => unreachable!("parser only allows pattern")
+//     };
+
+//     Ok(succ_case)
+// }
