@@ -1,0 +1,9 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(slice(t, 1, 2));           # expect: name | dept | salary
+                                 # expect: -----+------+-------
+                                 # expect: Bo   | ops  | 40000
+print(slice(t, 0, 3) == t);      # expect: true
+print(slice(t, 1, 10) == tail(t, 2));   # expect: true
+print(length(slice(t, 5, 10)));  # expect: 0
+print(length(slice(t, 2, 1)));   # expect: 0
+print(length(slice(t, 1, 1)));   # expect: 0
