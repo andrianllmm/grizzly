@@ -77,6 +77,8 @@ pub enum RuntimeErrorKind {
     ExpectedOneOf(&'static [&'static str]),
     /// A column name the table doesn't have.
     UnknownColumn,
+    /// A new column whose name the table already has, e.g. in `add_col`.
+    ColumnExists,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
 }
@@ -127,6 +129,9 @@ impl Display for RuntimeError {
             }
             RuntimeErrorKind::UnknownColumn => {
                 format!("Unknown column '{}'", self.token.lexeme())
+            }
+            RuntimeErrorKind::ColumnExists => {
+                format!("Column '{}' already exists", self.token.lexeme())
             }
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
