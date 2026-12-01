@@ -748,35 +748,29 @@ impl Interpreter {
                 else_branch,
             } => {
                 let val = self.evaluate(value)?;
-                let mut succ_case = None;
 
                 for case in cases {
-                    let deref_case = Rc::clone(case);
 
-                    let truth_flag = match &deref_case.pattern.operator {
+                    let truth_flag = match &case.pattern.operator {
                         Some(token) => binary(
                             val.clone(),
                             &token,
-                            self.evaluate(&deref_case.pattern.body)?,
+                            self.evaluate(&case.pattern.body)?,
                         ),
                         None => Ok(Value::Bool(is_equal(
                             &val,
-                            &self.evaluate(&deref_case.pattern.body)?,
+                            &self.evaluate(&case.pattern.body)?,
                         ))),
                     };
 
                     if is_truthy(&truth_flag?) {
-                        succ_case = Some(case);
-                        break;
+                        return Ok(self.evaluate(&case.expression)?);
                     }
                 }
 
-                match succ_case {
-                    Some(case) => Ok(self.evaluate(&case.expression)?),
-                    None => match else_branch {
-                        Some(expr) => Ok(self.evaluate(expr)?),
-                        None => Err(RuntimeError::new(keyword, RuntimeErrorKind::NoCaseMatched)),
-                    },
+                match else_branch {
+                    Some(expr) => Ok(self.evaluate(expr)?),
+                    None => Err(RuntimeError::new(keyword, RuntimeErrorKind::NoCaseMatched)),
                 }
             }
         }
@@ -1042,23 +1036,3 @@ fn is_equal(left: &Value, right: &Value) -> bool {
 fn slices_equal(left: &[Value], right: &[Value]) -> bool {
     left.len() == right.len() && left.iter().zip(right).all(|(l, r)| is_equal(l, r))
 }
-
-// fn match_find_case(value: &Value, case: &Case) -> Result<Option<&Case>, RuntimeError> {
-//     let succ_case = match *case.pattern.clone() {
-//         Expr::Pattern { operator, body } => {
-//             let truth_flag = match operator {
-//                 Some(token) => binary(value.clone(), &token, self.evaluate(&body)?),
-//                 None => unreachable!("default token type equals when no comparison given"),
-//             }?;
-
-//             if is_truthy(&truth_flag) {
-//                 Some(case)
-//             } else {
-//                 None
-//             }
-//         }
-//         _ => unreachable!("parser only allows pattern")
-//     };
-
-//     Ok(succ_case)
-// }
