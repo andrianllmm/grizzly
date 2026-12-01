@@ -728,12 +728,10 @@ impl Interpreter {
                 then_branch,
                 else_branch,
             } => {
-                // Only the chosen branch runs. Each branch is a block, so it
-                // gets its own child environment.
                 if is_truthy(&self.evaluate(condition)?) {
-                    Ok(self.evaluate(then_branch)?)
+                    self.evaluate(then_branch)
                 } else {
-                    Ok(self.evaluate(else_branch)?)
+                    self.evaluate(else_branch)
                 }
             }
         }

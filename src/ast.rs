@@ -89,7 +89,7 @@ pub enum Expr {
     ///
     /// Behind an `Rc` so a function value can share the node instead of copying it.
     Lambda(Rc<Lambda>),
-    /// An if-then-else-statement
+    /// An if-then-else expression
     IfThen {
         condition: Box<Expr>,
         then_branch: Box<Expr>,
