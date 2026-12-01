@@ -1,0 +1,7 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(drop(t, salary, name));   # expect: dept
+                                # expect: ----
+                                # expect: eng
+                                # expect: ops
+                                # expect: eng
+print(drop(t, dept) == select(t, name, salary));   # expect: true

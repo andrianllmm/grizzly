@@ -76,8 +76,9 @@ pub enum RuntimeErrorKind {
     /// An option parameter got something other than one of its words.
     ExpectedOneOf(&'static [&'static str]),
     /// A column name the table doesn't have.
-    #[expect(dead_code, reason = "used by the table verbs after filter")]
     UnknownColumn,
+    /// A new column whose name the table already has, e.g. in `add_col`.
+    ColumnExists,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
 }
@@ -128,6 +129,9 @@ impl Display for RuntimeError {
             }
             RuntimeErrorKind::UnknownColumn => {
                 format!("Unknown column '{}'", self.token.lexeme())
+            }
+            RuntimeErrorKind::ColumnExists => {
+                format!("Column '{}' already exists", self.token.lexeme())
             }
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
@@ -756,7 +760,6 @@ impl Pending<'_> {
 }
 
 /// The position of the column `name` names in `table`, or `Unknown column`.
-#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub fn column_index(table: &Table, name: &Token) -> Result<usize, RuntimeError> {
     table
         .index_of(name.lexeme())

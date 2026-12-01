@@ -1,0 +1,7 @@
+orders = table [ id | quantity, 1 | 3, 2 | null, 3 | 5 ];
+orders |= update_col(quantity: fill_null(quantity, 0));
+print(orders);   # expect: id | quantity
+                 # expect: ---+---------
+                 # expect: 1  | 3
+                 # expect: 2  | 0
+                 # expect: 3  | 5

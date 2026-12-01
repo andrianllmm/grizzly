@@ -38,6 +38,24 @@ impl Param {
             shape: Shape::Required,
         }
     }
+
+    /// A variadic positional parameter taking at least one column name.
+    pub const fn columns(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::Variadic { min: 1 },
+        }
+    }
+
+    /// Any number of `name: row` pairs, e.g. `bonus: salary * 0.1`.
+    pub const fn named_rows(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Row,
+            shape: Shape::NamedRest,
+        }
+    }
 }
 
 /// What the native receives for an argument.

@@ -1,8 +1,9 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
 use crate::callable::Callable;
-use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, is_truthy};
-use crate::params::{Arguments, Param};
+use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_truthy};
+use crate::params::{Arg, Arguments, Param};
+use crate::table::{Table, TableError};
 use crate::token::Token;
 use crate::value::Value;
 use std::rc::Rc;
@@ -24,11 +25,21 @@ pub enum Native {
     Append,
     /// `filter(t, expr)`: the rows of `t` where `expr` is truthy.
     Filter,
+    /// `select(t, col...)`: those columns of `t`, in the order given.
+    Select,
+    /// `drop(t, col...)`: every other column of `t`, in table order.
+    Drop,
+    /// `add_col(t, name: expr, ...)`: new columns at the end of `t`.
+    AddCol,
+    /// `update_col(t, name: expr, ...)`: replaces columns of `t` in place.
+    UpdateCol,
+    /// `fill_null(x, default)`: `default` when `x` is `null`, else `x`.
+    FillNull,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 7] = [
+    pub const ALL: [Native; 12] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -36,6 +47,11 @@ impl Native {
         Native::ToFloat,
         Native::Append,
         Native::Filter,
+        Native::Select,
+        Native::Drop,
+        Native::AddCol,
+        Native::UpdateCol,
+        Native::FillNull,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -47,6 +63,11 @@ impl Native {
             Native::ToFloat => "to_float",
             Native::Append => "append",
             Native::Filter => "filter",
+            Native::Select => "select",
+            Native::Drop => "drop",
+            Native::AddCol => "add_col",
+            Native::UpdateCol => "update_col",
+            Native::FillNull => "fill_null",
         }
     }
 
@@ -56,9 +77,15 @@ impl Native {
         const VALUE: &[Param] = &[Param::value("value")];
         const APPEND: &[Param] = &[Param::value("list"), Param::value("value")];
         const FILTER: &[Param] = &[Param::value("t"), Param::row("condition")];
+        const COLUMNS: &[Param] = &[Param::value("t"), Param::columns("cols")];
+        const NAMED_ROWS: &[Param] = &[Param::value("t"), Param::named_rows("cols")];
+        const FILL_NULL: &[Param] = &[Param::value("x"), Param::value("default")];
         match self {
             Native::Append => APPEND,
+            Native::AddCol | Native::UpdateCol => NAMED_ROWS,
+            Native::FillNull => FILL_NULL,
             Native::Filter => FILTER,
+            Native::Select | Native::Drop => COLUMNS,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
                 VALUE
             }
@@ -125,8 +152,98 @@ impl Callable for Native {
                 })?;
                 Ok(Value::Table(Rc::new(table.rows(&kept))))
             }
+            Native::Select => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let mut picked = Vec::new();
+                for name in column_names(arguments.many(1)) {
+                    let index = column_index(table, name)?;
+                    if picked.contains(&index) {
+                        return Err(RuntimeError::new(
+                            name,
+                            RuntimeErrorKind::InvalidTable(TableError::DuplicateColumn(
+                                name.lexeme().to_string(),
+                            )),
+                        ));
+                    }
+                    picked.push(index);
+                }
+                Ok(Value::Table(Rc::new(table.pick(&picked))))
+            }
+            Native::Drop => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let mut dropped = Vec::new();
+                for name in column_names(arguments.many(1)) {
+                    dropped.push(column_index(table, name)?);
+                }
+                let kept: Vec<usize> = (0..table.names().len())
+                    .filter(|i| !dropped.contains(i))
+                    .collect();
+                Ok(Value::Table(Rc::new(table.pick(&kept))))
+            }
+            Native::AddCol | Native::UpdateCol => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // In the order written, so each expression sees the columns
+                // made before it.
+                let mut table = Rc::clone(table);
+                for (name, arg) in arguments.pairs(1) {
+                    let Arg::Row(row) = arg else {
+                        unreachable!("a named row parameter takes row expressions")
+                    };
+                    // Where the column goes: `None` appends it, `Some` replaces
+                    // that one. Checked before any row runs, so a bad name
+                    // never evaluates the expression.
+                    let index = match (self, table.index_of(name.lexeme())) {
+                        (Native::AddCol, Some(_)) => {
+                            return Err(RuntimeError::new(name, RuntimeErrorKind::ColumnExists));
+                        }
+                        (Native::AddCol, None) => None,
+                        _ => Some(column_index(&table, name)?),
+                    };
+                    let mut column = Vec::with_capacity(table.len());
+                    interpreter.eval_rows(row, &table, |_, value| {
+                        column.push(value);
+                        Ok(())
+                    })?;
+                    // Copies `Rc`s, not cells, so untouched columns are shared.
+                    let mut names = table.names().to_vec();
+                    let mut columns = table.columns().to_vec();
+                    match index {
+                        Some(index) => columns[index] = Rc::new(column),
+                        None => {
+                            names.push(name.lexeme().to_string());
+                            columns.push(Rc::new(column));
+                        }
+                    }
+                    // `Table::new` rejects a non-scalar cell.
+                    table =
+                        Rc::new(Table::new(names, columns).map_err(|e| {
+                            RuntimeError::new(name, RuntimeErrorKind::InvalidTable(e))
+                        })?);
+                }
+                Ok(Value::Table(table))
+            }
+            // Takes any value, not just a cell, so it also works outside
+            // row context, e.g. on a variable.
+            Native::FillNull => match argument {
+                Value::Null => Ok(arguments.value(1).clone()),
+                value => Ok(value.clone()),
+            },
         }
     }
+}
+
+/// The identifiers of a variadic column parameter's arguments.
+fn column_names(args: &[Arg]) -> impl Iterator<Item = &Token> {
+    args.iter().map(|arg| match arg {
+        Arg::Column(name) => name,
+        _ => unreachable!("a column parameter takes column names"),
+    })
 }
 
 /// The text of a `Str` argument, or an error for any other type.

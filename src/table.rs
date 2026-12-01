@@ -90,6 +90,19 @@ impl Table {
         }
     }
 
+    /// A table of just the columns at `indices`, in that order, sharing them
+    /// with this one. Each index must appear once, so it skips `Table::new`'s
+    /// checks.
+    pub fn pick(&self, indices: &[usize]) -> Table {
+        Table {
+            names: indices.iter().map(|&i| self.names[i].clone()).collect(),
+            columns: indices
+                .iter()
+                .map(|&i| Rc::clone(&self.columns[i]))
+                .collect(),
+        }
+    }
+
     /// Number of rows.
     pub fn len(&self) -> usize {
         self.columns.first().map_or(0, |c| c.len())
