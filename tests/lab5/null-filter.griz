@@ -1,0 +1,12 @@
+t = table [ id | x, 1 | 10, 2 | null, 3 | 2 ];
+print(filter(t, x > 5) |> select(id));         # expect: id
+                                               # expect: --
+                                               # expect: 1
+print(filter(t, not (x > 5)) |> select(id));   # expect: id
+                                               # expect: --
+                                               # expect: 2
+                                               # expect: 3
+print(filter(t, x) |> select(id));             # expect: id
+                                               # expect: --
+                                               # expect: 1
+                                               # expect: 3
