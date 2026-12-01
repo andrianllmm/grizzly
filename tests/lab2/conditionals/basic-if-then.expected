@@ -1,1 +1,1 @@
-(= x (ifthen true true false))
+(= x (if true true false))

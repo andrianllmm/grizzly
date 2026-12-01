@@ -138,7 +138,7 @@ pub fn print(expr: &Expr) -> String {
             else_branch,
         } => {
             format!(
-                "(ifthen {} {} {})",
+                "(if {} {} {})",
                 print(condition),
                 print(then_branch),
                 print(else_branch)
