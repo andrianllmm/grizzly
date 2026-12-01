@@ -520,18 +520,14 @@ impl Parser {
 
     /// pattern → ( "==" | "!=" | "<" | "<=" | ">" | ">=")? term
     fn pattern(&mut self) -> Result<Expr, ParseError> {
-        let operator = match self.match_token(&[
+        let operator = self.match_token(&[
             TokenType::Equals,
             TokenType::NotEquals,
             TokenType::Less,
             TokenType::LessEquals,
             TokenType::More,
             TokenType::MoreEquals,
-        ]) {
-            Some(token) => Some(token),
-            // temporary fix until method to insert a token found
-            None => Some(Token::new(TokenType::Equals, "", self.peek().line())),
-        };
+        ]);
 
         let body = Box::new(self.term()?);
         Ok(Expr::Pattern { operator, body })
