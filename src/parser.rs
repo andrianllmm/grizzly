@@ -3,7 +3,7 @@
 //! Each rule method follows its rule from the grammar in the README.
 
 use crate::ast::{
-    Argument, Case, Expr, Lambda, LambdaBody, LiteralValue, Parameter, Program, Stmt,
+    Argument, Case, Expr, Lambda, LambdaBody, LiteralValue, Parameter, Pattern, Program, Stmt,
 };
 use crate::token::{Token, TokenType};
 use std::fmt::{self, Display, Formatter};
@@ -519,7 +519,7 @@ impl Parser {
     }
 
     /// pattern → ( "==" | "!=" | "<" | "<=" | ">" | ">=")? term
-    fn pattern(&mut self) -> Result<Expr, ParseError> {
+    fn pattern(&mut self) -> Result<Pattern, ParseError> {
         let operator = self.match_token(&[
             TokenType::Equals,
             TokenType::NotEquals,
@@ -530,7 +530,7 @@ impl Parser {
         ]);
 
         let body = Box::new(self.term()?);
-        Ok(Expr::Pattern { operator, body })
+        Ok(Pattern { operator, body })
     }
 
     /// `pipe → logicOr ( "|>" logicOr )*`
