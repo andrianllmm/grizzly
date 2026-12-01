@@ -34,6 +34,10 @@ pub struct Table {
     names: Vec<String>,
     /// Behind an `Rc` so verbs can share a column between tables.
     columns: Vec<Rc<Vec<Value>>>,
+    /// The positions of the columns `group_by` marked, for `summarize`.
+    /// Every other way of making a table leaves it empty, so any other verb
+    /// returns an ungrouped table.
+    group_columns: Vec<usize>,
 }
 
 impl Table {
@@ -60,7 +64,11 @@ impl Table {
                 return Err(TableError::NonScalarCell(found));
             }
         }
-        Ok(Table { names, columns })
+        Ok(Table {
+            names,
+            columns,
+            group_columns: Vec::new(),
+        })
     }
 
     pub fn names(&self) -> &[String] {
@@ -87,6 +95,7 @@ impl Table {
         Table {
             names: self.names.clone(),
             columns,
+            group_columns: Vec::new(),
         }
     }
 
@@ -100,6 +109,16 @@ impl Table {
                 .iter()
                 .map(|&i| Rc::clone(&self.columns[i]))
                 .collect(),
+            group_columns: Vec::new(),
+        }
+    }
+
+    /// The same table with the columns at `keys` marked as group columns,
+    /// sharing its columns.
+    pub fn grouped(&self, keys: Vec<usize>) -> Table {
+        Table {
+            group_columns: keys,
+            ..self.clone()
         }
     }
 
