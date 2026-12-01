@@ -311,27 +311,43 @@ impl Callable for Native {
                 };
                 // No columns means the whole row is the combination.
                 let names = arguments.many(1);
-                let keys: Vec<&[Value]> = if names.is_empty() {
-                    table.columns().iter().map(|c| c.as_slice()).collect()
+                let keys: Vec<usize> = if names.is_empty() {
+                    (0..table.names().len()).collect()
                 } else {
                     column_names(names)
-                        .map(|name| Ok(table.columns()[column_index(table, name)?].as_slice()))
-                        .collect::<Result<_, RuntimeError>>()?
+                        .map(|name| column_index(table, name))
+                        .collect::<Result<_, _>>()?
                 };
-                // By the equality rules, so `1` and `1.0` are one combination.
-                // Values don't hash, so each row is checked against the kept
-                // ones: quadratic, fine at this scale.
-                let same = |a: usize, b: usize| keys.iter().all(|c| is_equal(&c[a], &c[b]));
-                let mut kept: Vec<usize> = Vec::new();
-                for row in 0..table.len() {
-                    if !kept.iter().any(|&earlier| same(earlier, row)) {
-                        kept.push(row);
-                    }
-                }
-                Ok(Value::Table(Rc::new(table.rows(&kept))))
+                let first_rows: Vec<usize> = group_rows(table, &keys)
+                    .iter()
+                    .map(|rows| rows[0])
+                    .collect();
+                Ok(Value::Table(Rc::new(table.rows(&first_rows))))
             }
         }
     }
+}
+
+/// The rows of `table` grouped by their cells in the `keys` columns, groups
+/// in order of their first row and rows in table order.
+///
+/// By the equality rules, so `1` and `1.0` share a group, as do `null`s.
+/// Values don't hash, so each row is checked against each group so far:
+/// quadratic, fine at this scale.
+fn group_rows(table: &Table, keys: &[usize]) -> Vec<Vec<usize>> {
+    let columns = table.columns();
+    let same = |a: usize, b: usize| {
+        keys.iter()
+            .all(|&k| is_equal(&columns[k][a], &columns[k][b]))
+    };
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for row in 0..table.len() {
+        match groups.iter_mut().find(|group| same(group[0], row)) {
+            Some(group) => group.push(row),
+            None => groups.push(vec![row]),
+        }
+    }
+    groups
 }
 
 /// A row count or index argument, clamped to `len`.
