@@ -317,11 +317,14 @@ impl Parser {
         }
 
         // Checked before `pipe` like `lambda``,
-        // since if can't start a pipe.
+        // since `if`` can't start a `pipe``.
         if self.match_token(&[TokenType::If]).is_some() {
             return self.if_then();
         }
-        if self.match_token(&[TokenType::Match]).is_some() {
+
+        // The `match` token is not consumed here to
+        // allow for line tracking in the event of an error
+        if self.check(&TokenType::Match) {
             return self.match_expr();
         }
 
@@ -483,6 +486,7 @@ impl Parser {
 
     /// matchExpr → "match" expression "{" ( "case" pattern "=>" expression )* ( "else" "=>" expression )? "}"
     fn match_expr(&mut self) -> Result<Expr, ParseError> {
+        let keyword = self.consume(&TokenType::Match, ParseErrorKind::UnexpectedToken)?;
         let value = Box::new(self.expression()?);
         self.consume(&TokenType::LBrace, ParseErrorKind::MissingBrace)?;
 
@@ -507,6 +511,7 @@ impl Parser {
         self.consume(&TokenType::RBrace, ParseErrorKind::UnclosedBrace)?;
 
         Ok(Expr::Match {
+            keyword,
             value,
             cases,
             else_branch,
@@ -524,7 +529,8 @@ impl Parser {
             TokenType::MoreEquals,
         ]) {
             Some(token) => Some(token),
-            None => None
+            // temporary fix until method to insert a token found
+            None => Some(Token::new(TokenType::Equals, "", self.peek().line())),
         };
 
         let body = Box::new(self.term()?);

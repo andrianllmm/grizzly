@@ -45,10 +45,7 @@ pub enum Stmt {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Expr {
     /// A number, string, boolean, or `null`.
-    Literal {
-        value: LiteralValue,
-        line: u32,
-    },
+    Literal { value: LiteralValue, line: u32 },
     /// A binary operation: `left operator right`.
     Binary {
         left: Box<Expr>,
@@ -56,18 +53,11 @@ pub enum Expr {
         right: Box<Expr>,
     },
     /// A unary operation: `operator right`.
-    Unary {
-        operator: Token,
-        right: Box<Expr>,
-    },
+    Unary { operator: Token, right: Box<Expr> },
     /// A parenthesized expression.
-    Grouping {
-        expression: Box<Expr>,
-    },
+    Grouping { expression: Box<Expr> },
     /// A name, read from the environment.
-    Variable {
-        name: Token,
-    },
+    Variable { name: Token },
     /// A call: `callee(arguments)`.
     Call {
         callee: Box<Expr>,
@@ -76,9 +66,7 @@ pub enum Expr {
         arguments: Vec<Argument>,
     },
     /// A list literal: `[elements]`.
-    List {
-        elements: Vec<Expr>,
-    },
+    List { elements: Vec<Expr> },
     /// A table literal: `table [ a | b, 1 | 2 ]`.
     Table {
         /// The `table` keyword, so errors can point at the literal's line.
@@ -89,10 +77,7 @@ pub enum Expr {
         rows: Vec<Vec<Expr>>,
     },
     /// A assignment to a variable
-    Assign {
-        name: Token,
-        value: Box<Expr>,
-    },
+    Assign { name: Token, value: Box<Expr> },
     /// Compound assignments
     CompoundAssign {
         name: Token,
@@ -111,6 +96,7 @@ pub enum Expr {
         else_branch: Box<Expr>,
     },
     Match {
+        keyword: Token,
         value: Box<Expr>,
         cases: Vec<Rc<Case>>,
         else_branch: Option<Box<Expr>>,
@@ -235,6 +221,7 @@ impl Expr {
                 else_branch.collect_names(names);
             }
             Expr::Match {
+                keyword: _,
                 value,
                 cases,
                 else_branch,

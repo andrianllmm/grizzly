@@ -144,6 +144,7 @@ pub fn print(expr: &Expr) -> String {
             )
         }
         Expr::Match {
+            keyword: _,
             value,
             cases,
             else_branch,
@@ -175,7 +176,6 @@ pub fn print(expr: &Expr) -> String {
             } else {
                 format!("== {}", print(body))
             }
-            
         }
     }
 }
