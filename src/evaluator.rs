@@ -84,6 +84,10 @@ pub enum RuntimeErrorKind {
     UnsortableColumn,
     /// A row count or index below zero, e.g. `head(t, -1)`.
     NegativeArgument,
+    /// `sum`, `mean`, or `median` of a value that isn't a number.
+    NotNumbers,
+    /// `min` or `max` of values that don't compare, e.g. numbers and strings.
+    NotOrderable,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
     /// A match with no matches through its cases and has no else branch
@@ -141,6 +145,10 @@ impl Display for RuntimeError {
                 format!("Column '{}' already exists", self.token.lexeme())
             }
             RuntimeErrorKind::NegativeArgument => "Argument must not be negative".to_string(),
+            RuntimeErrorKind::NotNumbers => "Values must be numbers".to_string(),
+            RuntimeErrorKind::NotOrderable => {
+                "Values must be only numbers or only strings".to_string()
+            }
             RuntimeErrorKind::UnsortableColumn => format!(
                 "Column '{}' must hold only numbers or only strings",
                 self.token.lexeme()

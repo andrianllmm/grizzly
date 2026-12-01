@@ -1,5 +1,6 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
+use crate::aggregate::Aggregate;
 use crate::callable::Callable;
 use crate::evaluator::{
     Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_equal, is_truthy, ordering,
@@ -50,11 +51,23 @@ pub enum Native {
     Distinct,
     /// `group_by(t, col...)`: `t` with those columns marked for `summarize`.
     GroupBy,
+    /// `sum(values)`: the total of the numbers.
+    Sum,
+    /// `mean(values)`: the average of the numbers, as a `Float`.
+    Mean,
+    /// `median(values)`: the middle number.
+    Median,
+    /// `min(values)`: the smallest value, by the comparison rules.
+    Min,
+    /// `max(values)`: the largest value, by the comparison rules.
+    Max,
+    /// `count(values)`: how many values there are.
+    Count,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 18] = [
+    pub const ALL: [Native; 24] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -73,6 +86,12 @@ impl Native {
         Native::Slice,
         Native::Distinct,
         Native::GroupBy,
+        Native::Sum,
+        Native::Mean,
+        Native::Median,
+        Native::Min,
+        Native::Max,
+        Native::Count,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -95,6 +114,25 @@ impl Native {
             Native::Slice => "slice",
             Native::Distinct => "distinct",
             Native::GroupBy => "group_by",
+            Native::Sum => "sum",
+            Native::Mean => "mean",
+            Native::Median => "median",
+            Native::Min => "min",
+            Native::Max => "max",
+            Native::Count => "count",
+        }
+    }
+
+    /// The aggregate this native applies, or `None` if it isn't one.
+    pub fn aggregate(&self) -> Option<Aggregate> {
+        match self {
+            Native::Sum => Some(Aggregate::Sum),
+            Native::Mean => Some(Aggregate::Mean),
+            Native::Median => Some(Aggregate::Median),
+            Native::Min => Some(Aggregate::Min),
+            Native::Max => Some(Aggregate::Max),
+            Native::Count => Some(Aggregate::Count),
+            _ => None,
         }
     }
 
@@ -125,9 +163,17 @@ impl Native {
             Native::FillNull => FILL_NULL,
             Native::Filter => FILTER,
             Native::Select | Native::Drop | Native::GroupBy => COLUMNS,
-            Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
-                VALUE
-            }
+            Native::Print
+            | Native::ToString
+            | Native::Length
+            | Native::ToInt
+            | Native::ToFloat
+            | Native::Sum
+            | Native::Mean
+            | Native::Median
+            | Native::Min
+            | Native::Max
+            | Native::Count => VALUE,
         }
     }
 }
@@ -341,6 +387,18 @@ impl Callable for Native {
                     }
                 }
                 Ok(Value::Table(Rc::new(table.grouped(keys))))
+            }
+            Native::Sum
+            | Native::Mean
+            | Native::Median
+            | Native::Min
+            | Native::Max
+            | Native::Count => {
+                let Value::List(values) = argument else {
+                    return Err(error(wrong_type("a list")));
+                };
+                let aggregate = self.aggregate().expect("an aggregate native");
+                aggregate.apply(values).map_err(error)
             }
         }
     }
