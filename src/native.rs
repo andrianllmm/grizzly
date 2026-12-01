@@ -40,11 +40,17 @@ pub enum Native {
     FillNull,
     /// `sort(t, col, asc | desc)`: the rows of `t`, stably ordered by `col`.
     Sort,
+    /// `head(t, n)`: the first `n` rows of `t`.
+    Head,
+    /// `tail(t, n)`: the last `n` rows of `t`.
+    Tail,
+    /// `slice(t, from, to)`: rows `from` up to but not including `to`.
+    Slice,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 13] = [
+    pub const ALL: [Native; 16] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -58,6 +64,9 @@ impl Native {
         Native::UpdateCol,
         Native::FillNull,
         Native::Sort,
+        Native::Head,
+        Native::Tail,
+        Native::Slice,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -75,6 +84,9 @@ impl Native {
             Native::UpdateCol => "update_col",
             Native::FillNull => "fill_null",
             Native::Sort => "sort",
+            Native::Head => "head",
+            Native::Tail => "tail",
+            Native::Slice => "slice",
         }
     }
 
@@ -92,8 +104,12 @@ impl Native {
             Param::column("col"),
             Param::option("direction", &["asc", "desc"]),
         ];
+        const COUNT: &[Param] = &[Param::value("t"), Param::value("n")];
+        const SLICE: &[Param] = &[Param::value("t"), Param::value("from"), Param::value("to")];
         match self {
             Native::Sort => SORT,
+            Native::Head | Native::Tail => COUNT,
+            Native::Slice => SLICE,
             Native::Append => APPEND,
             Native::AddCol | Native::UpdateCol => NAMED_ROWS,
             Native::FillNull => FILL_NULL,
@@ -263,7 +279,37 @@ impl Callable for Native {
                 order.sort_by(|&a, &b| sort_order(&column[a], &column[b], descending));
                 Ok(Value::Table(Rc::new(table.rows(&order))))
             }
+            Native::Head | Native::Tail | Native::Slice => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // Each bound clamped to the row count, so any count past the
+                // end means all rows.
+                let len = table.len();
+                let bound = |index| row_bound(arguments.value(index), len).map_err(error);
+                let (from, to) = match self {
+                    Native::Head => (0, bound(1)?),
+                    Native::Tail => (len - bound(1)?, len),
+                    _ => {
+                        let (from, to) = (bound(1)?, bound(2)?);
+                        // `from` past `to` is an empty range, not an error.
+                        (from.min(to), to)
+                    }
+                };
+                let rows: Vec<usize> = (from..to).collect();
+                Ok(Value::Table(Rc::new(table.rows(&rows))))
+            }
         }
+    }
+}
+
+/// A row count or index argument, clamped to `len`.
+fn row_bound(value: &Value, len: usize) -> Result<usize, RuntimeErrorKind> {
+    match *value {
+        Value::Int(n) if n < 0 => Err(RuntimeErrorKind::NegativeArgument),
+        // Too big for `usize` is past the end anyway.
+        Value::Int(n) => Ok(usize::try_from(n).map_or(len, |n| n.min(len))),
+        _ => Err(wrong_type("an integer")),
     }
 }
 
