@@ -1,11 +1,14 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
 use crate::callable::Callable;
-use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_truthy};
+use crate::evaluator::{
+    Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_truthy, ordering,
+};
 use crate::params::{Arg, Arguments, Param};
 use crate::table::{Table, TableError};
 use crate::token::Token;
 use crate::value::Value;
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 /// A built-in function.
@@ -35,11 +38,13 @@ pub enum Native {
     UpdateCol,
     /// `fill_null(x, default)`: `default` when `x` is `null`, else `x`.
     FillNull,
+    /// `sort(t, col, asc | desc)`: the rows of `t`, stably ordered by `col`.
+    Sort,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 12] = [
+    pub const ALL: [Native; 13] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -52,6 +57,7 @@ impl Native {
         Native::AddCol,
         Native::UpdateCol,
         Native::FillNull,
+        Native::Sort,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -68,6 +74,7 @@ impl Native {
             Native::AddCol => "add_col",
             Native::UpdateCol => "update_col",
             Native::FillNull => "fill_null",
+            Native::Sort => "sort",
         }
     }
 
@@ -80,7 +87,13 @@ impl Native {
         const COLUMNS: &[Param] = &[Param::value("t"), Param::columns("cols")];
         const NAMED_ROWS: &[Param] = &[Param::value("t"), Param::named_rows("cols")];
         const FILL_NULL: &[Param] = &[Param::value("x"), Param::value("default")];
+        const SORT: &[Param] = &[
+            Param::value("t"),
+            Param::column("col"),
+            Param::option("direction", &["asc", "desc"]),
+        ];
         match self {
+            Native::Sort => SORT,
             Native::Append => APPEND,
             Native::AddCol | Native::UpdateCol => NAMED_ROWS,
             Native::FillNull => FILL_NULL,
@@ -234,6 +247,59 @@ impl Callable for Native {
                 Value::Null => Ok(arguments.value(1).clone()),
                 value => Ok(value.clone()),
             },
+            Native::Sort => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let name = arguments.column(1).expect("a required column");
+                let column = &table.columns()[column_index(table, name)?];
+                // Checked before sorting, since `sort_by`'s comparison can't fail.
+                if !is_sortable(column) {
+                    return Err(RuntimeError::new(name, RuntimeErrorKind::UnsortableColumn));
+                }
+                let descending = arguments.option(2) == Some("desc");
+                let mut order: Vec<usize> = (0..table.len()).collect();
+                // `sort_by` is stable, so ties keep their order.
+                order.sort_by(|&a, &b| sort_order(&column[a], &column[b], descending));
+                Ok(Value::Table(Rc::new(table.rows(&order))))
+            }
+        }
+    }
+}
+
+/// Whether every cell orders against every other: all numbers or all
+/// strings, ignoring `null`s.
+fn is_sortable(column: &[Value]) -> bool {
+    let mut cells = column.iter().filter(|cell| !matches!(cell, Value::Null));
+    // `first` against itself too, so a lone `Bool` doesn't pass.
+    let Some(first) = cells.clone().next() else {
+        return true;
+    };
+    cells.all(|cell| ordering(first, cell).is_ok())
+}
+
+/// How two cells of a sortable column order. `null` and `NaN` have no
+/// ordering, so they go last in either direction.
+fn sort_order(a: &Value, b: &Value, descending: bool) -> Ordering {
+    let unordered = |cell: &Value| match cell {
+        Value::Null => true,
+        Value::Float(n) => n.is_nan(),
+        _ => false,
+    };
+    match (unordered(a), unordered(b)) {
+        (true, true) => Ordering::Equal,
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        (false, false) => {
+            let ordering = ordering(a, b)
+                .ok()
+                .flatten()
+                .expect("a sortable column's ordered cells compare");
+            if descending {
+                ordering.reverse()
+            } else {
+                ordering
+            }
         }
     }
 }
