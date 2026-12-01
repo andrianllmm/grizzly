@@ -1,0 +1,6 @@
+print(sum([]));              # expect: 0
+print(count([null]));        # expect: 0
+print(mean([]));             # expect: null
+print(median([null]));       # expect: null
+print(min([]));              # expect: null
+print(max([]));              # expect: null

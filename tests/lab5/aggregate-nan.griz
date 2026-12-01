@@ -1,0 +1,5 @@
+nan = 0.0 / 0.0;
+print(sum([1, nan]));      # expect: NaN
+print(median([1, nan]));   # expect: NaN
+print(min([1, nan]));      # expect: NaN
+print(max([nan, 1]));      # expect: NaN
