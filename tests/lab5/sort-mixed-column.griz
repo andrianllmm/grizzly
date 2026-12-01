@@ -1,0 +1,2 @@
+t = table [ x, 1, "a" ];
+sort(t, x);   # expect runtime error: Column 'x' must hold only numbers or only strings
