@@ -80,6 +80,8 @@ pub enum RuntimeErrorKind {
     UnknownColumn,
     /// A new column whose name the table already has, e.g. in `add_col`.
     ColumnExists,
+    /// A `sort` column holding cells that don't compare, e.g. numbers and strings.
+    UnsortableColumn,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
     /// A match with no matches through its cases and has no else branch
@@ -136,6 +138,10 @@ impl Display for RuntimeError {
             RuntimeErrorKind::ColumnExists => {
                 format!("Column '{}' already exists", self.token.lexeme())
             }
+            RuntimeErrorKind::UnsortableColumn => format!(
+                "Column '{}' must hold only numbers or only strings",
+                self.token.lexeme()
+            ),
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
