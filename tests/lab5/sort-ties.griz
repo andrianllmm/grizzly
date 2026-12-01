@@ -1,0 +1,11 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(sort(t, dept) |> select(name));         # expect: name
+                                              # expect: ----
+                                              # expect: Ana
+                                              # expect: Cy
+                                              # expect: Bo
+print(sort(t, dept, desc) |> select(name));   # expect: name
+                                              # expect: ----
+                                              # expect: Bo
+                                              # expect: Ana
+                                              # expect: Cy
