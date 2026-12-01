@@ -363,7 +363,7 @@ Operands are evaluated left to right, and both are evaluated before the operator
 
 #### Arithmetic: `+ - * / % ^`, unary `-`
 
-- Operands: `Int` and `Float` only. Anything else is a runtime error
+- Operands: `Int` and `Float` only, or `null`, see Nulls. Anything else is a runtime error
 - Mixed types: an `Int` mixed with a `Float` is promoted, so `1 + 2.0` is `3.0`
 - `Int` division: `/` truncates toward zero, so `1 / 2` is `0` and `-7 / 2` is `-3`. Write `1.0 / 2` for `0.5`
 - `%`: takes the sign of the left operand, so `-7 % 2` is `-1` and `7 % -2` is `1`
@@ -380,7 +380,7 @@ Operands are evaluated left to right, and both are evaluated before the operator
 
 - Operands: two numbers (`Int` and `Float`, mixed included) or two `Str`s. A `Str` with a number, e.g. `"a" < 1`, is a runtime error
 - Strings compare lexicographically by Unicode code point, so `"ab" < "abc"` and `"Z" < "a"`
-- Returns a `Bool`. Any comparison with `NaN` is `false`
+- Returns a `Bool`, or `null` when either operand is `null`, see Nulls. Any comparison with `NaN` is `false`
 
 #### Equality: `== !=`
 
@@ -397,6 +397,18 @@ Operands are evaluated left to right, and both are evaluated before the operator
 - Operands: any types, tested with the truthiness rule
 - Returns a `Bool`, so `1 and "a"` is `true`
 - Short-circuit: the right side is skipped when `and`'s left is falsey or `or`'s left is truthy, so `false and 1 / 0` is `false`
+
+### Nulls
+
+`null` is a missing value, e.g. an empty CSV cell. Anything computed from it is missing too, as in SQL.
+
+- Arithmetic and comparison with a `null` operand give `null`, whatever the other operand is: `null + 1`, `-null`, and `null > 5` are all `null`. So `add_col(revenue: quantity * unit_price)` gives a `null` revenue for a missing quantity instead of an error
+- `null` is falsey, so `filter(t, x > 5)` drops rows where `x` is `null`. `not (x > 5)` is `true` for them, so `filter(t, not (x > 5))` keeps them
+- Equality and logic don't propagate it: `null == null` is `true`, `null == 0` is `false`, and `and`, `or`, `not` use truthiness
+- `++` doesn't either: `null ++ "a"` is `Operand must be a string`. Use `fill_null` first
+- `sort` puts `null` cells last in either direction
+- The aggregates `sum`, `mean`, `median`, `min`, `max`, and `count` skip `null`s. Of no values, `sum` and `count` are `0`, and the others are `null`
+- `fill_null(x, default)` replaces a `null` with a default
 
 ### Scope and bindings
 
@@ -494,7 +506,7 @@ A parameter can be variadic (`select(t, cols...)`) or optional (`sort`'s directi
 - A `summarize` expression runs once per group, with the group columns bound. Inside it, an aggregate call runs its argument once per row of the group and aggregates the results, so `sum(if tier == "vip" then revenue else 0)` works and `sum(salary) / count(salary)` combines two aggregates
 - Group context covers the `summarize` argument itself, not the body of a lambda it calls. Inside a lambda, and anywhere outside `summarize`, an aggregate takes a `List`: `mean(pull(t, salary))`. So `filter(t, salary > mean(salary))` is `Argument must be a list`; compute `avg = mean(pull(t, salary));` first and filter on `avg`
 - A non-group column outside an aggregate, e.g. `summarize(g, x: salary)`, is `Column 'salary' needs an aggregate`, and an aggregate inside an aggregate is `Aggregates can't nest` (exit 70)
-- Null handling of the aggregates is in #310
+- Aggregates skip `null`s, see Nulls
 
 #### Cells and columns
 
