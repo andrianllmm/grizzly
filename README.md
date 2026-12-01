@@ -435,7 +435,7 @@ Planned for Lab 5, not built yet: the `if ... then ... else` expression form, `m
 
 ### Tables
 
-`filter`, `select`, and `drop` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+`filter`, `select`, `drop`, `add_col`, `update_col`, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
@@ -544,6 +544,8 @@ A negative count or index is a runtime error (exit 70). `slice` clamps both ends
 | `add_col`    | `add_col(t, name: expr, ...)`    | New columns at the end; each must be new  |
 | `update_col` | `update_col(t, name: expr, ...)` | Replaces values in place; each must exist |
 | `rename`     | `rename(t, old: new, ...)`       | Columns keep their position               |
+
+`add_col` and `update_col` apply their pairs in the order written, so a later expression sees the columns made before it: `add_col(t, bonus: salary * 0.1, total: salary + bonus)`.
 
 **Grouping and combining**
 
