@@ -1,0 +1,6 @@
+t = table [ name | dept | level | salary, "Ana" | "eng" | "sr" | 60000, "Bo" | "ops" | "jr" | 40000, "Cy" | "eng" | "jr" | 50000, "Di" | "eng" | "sr" | 70000 ];
+print(t |> group_by(dept) |> summarize(senior: sum(if level == "sr" then salary else 0)));
+# expect: dept | senior
+# expect: -----+-------
+# expect: eng  | 130000
+# expect: ops  | 0

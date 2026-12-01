@@ -1,0 +1,6 @@
+t = table [ name | dept | level | salary, "Ana" | "eng" | "sr" | 60000, "Bo" | "ops" | "jr" | 40000, "Cy" | "eng" | "jr" | 50000, "Di" | "eng" | "sr" | 70000 ];
+print(t |> group_by(dept) |> summarize(average: sum(salary) / count(salary), same: mean(salary) == sum(salary) / count(salary)));
+# expect: dept | average | same
+# expect: -----+---------+-----
+# expect: eng  | 60000   | true
+# expect: ops  | 40000   | true

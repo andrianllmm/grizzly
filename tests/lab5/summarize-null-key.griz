@@ -1,0 +1,6 @@
+t = table [ k | x, "a" | 1, null | 2, "a" | 3, null | null ];
+print(t |> group_by(k) |> summarize(total: sum(x), n: count(x)));
+# expect: k    | total | n
+# expect: -----+-------+--
+# expect: a    | 4     | 2
+# expect: null | 2     | 1
