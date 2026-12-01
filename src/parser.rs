@@ -457,7 +457,7 @@ impl Parser {
         Ok(params)
     }
 
-    /// `ifthen → "if" expression "then" expression "else" expression ";"`
+    /// `ifthen → "if" expression "then" expression "else" expression`
     /// with the "if" already consumed
     fn if_then(&mut self) -> Result<Expr, ParseError> {
         let condition = Box::new(self.expression()?);

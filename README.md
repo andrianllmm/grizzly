@@ -189,7 +189,7 @@ assignment  → IDENTIFIER ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" ) assignment
 
 lambda      → ( IDENTIFIER | "(" parameters? ")" ) "->" ( expression | block )
 
-ifthen      → "if" expression "then" expression "else" expression ";"
+ifthen      → "if" expression "then" expression "else" expression
 
 parameters  → parameter ( "," parameter )*
 
