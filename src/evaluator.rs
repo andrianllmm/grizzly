@@ -857,13 +857,7 @@ fn binary(left: Value, operator: &Token, right: Value) -> Result<Value, RuntimeE
         TokenType::Equals => Ok(Value::Bool(is_equal(&left, &right))),
         TokenType::NotEquals => Ok(Value::Bool(!is_equal(&left, &right))),
         TokenType::Less | TokenType::LessEquals | TokenType::More | TokenType::MoreEquals => {
-            // `str`'s order is byte order, which for UTF-8 is code point order.
-            let ordering = match (&left, &right) {
-                (Value::Str(l), Value::Str(r)) => Some(l.cmp(r)),
-                _ => numbers(&left, &right)
-                    .ok_or_else(|| error(RuntimeErrorKind::OperandNotNumber))?
-                    .ordering(),
-            };
+            let ordering = ordering(&left, &right).map_err(error)?;
             Ok(Value::Bool(compare(operator, ordering)))
         }
         _ => {
@@ -947,6 +941,18 @@ impl Numbers {
             Numbers::Ints(n, m) => n.partial_cmp(m),
             Numbers::Floats(n, m) => n.partial_cmp(m),
         }
+    }
+}
+
+/// How two values order by the comparison rules: two `Str`s or two numbers.
+/// `Ok(None)` when a `NaN` leaves them unordered.
+pub fn ordering(left: &Value, right: &Value) -> Result<Option<Ordering>, RuntimeErrorKind> {
+    match (left, right) {
+        // `str`'s order is byte order, which for UTF-8 is code point order.
+        (Value::Str(l), Value::Str(r)) => Ok(Some(l.cmp(r))),
+        _ => numbers(left, right)
+            .map(|numbers| numbers.ordering())
+            .ok_or(RuntimeErrorKind::OperandNotNumber),
     }
 }
 
