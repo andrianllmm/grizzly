@@ -7,6 +7,7 @@ pub fn keyword_type(text: &str) -> Option<TokenType> {
     match text {
         "return" => Some(TokenType::Return),
         "if" => Some(TokenType::If),
+        "then" => Some(TokenType::Then),
         "else" => Some(TokenType::Else),
         "match" => Some(TokenType::Match),
         "case" => Some(TokenType::Case),

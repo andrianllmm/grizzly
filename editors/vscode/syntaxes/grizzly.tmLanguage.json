@@ -32,7 +32,7 @@
       "patterns": [
         {
           "name": "keyword.control.grizzly",
-          "match": "\\b(return|if|else|match|case|for|in|while)\\b"
+          "match": "\\b(return|if|then|else|match|case|for|in|while)\\b"
         },
         {
           "name": "keyword.operator.logical.grizzly",

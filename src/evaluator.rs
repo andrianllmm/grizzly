@@ -723,6 +723,17 @@ impl Interpreter {
 
                 Ok(new_val)
             }
+            Expr::IfThen {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                if is_truthy(&self.evaluate(condition)?) {
+                    self.evaluate(then_branch)
+                } else {
+                    self.evaluate(else_branch)
+                }
+            }
         }
     }
 }

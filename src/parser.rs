@@ -38,6 +38,10 @@ pub enum ParseErrorKind {
     MissingLoopVariable,
     /// A `for` loop variable not followed by `in`.
     MissingIn,
+    /// An ifthen expression without a then keyword
+    MissingThen,
+    /// An ifthen expression is missing an else component
+    MissingRequiredElse,
     /// A return located outside of a lambda body
     InvalidReturnLoc,
     /// A positional argument after a named one, e.g. `f(a: 1, 2)`.
@@ -68,6 +72,8 @@ impl Display for ParseError {
             ParseErrorKind::MissingParameter => f.write_str("Missing parameter name"),
             ParseErrorKind::MissingLoopVariable => f.write_str("Missing loop variable"),
             ParseErrorKind::MissingIn => f.write_str("Missing 'in'"),
+            ParseErrorKind::MissingThen => f.write_str("Missing 'then'"),
+            ParseErrorKind::MissingRequiredElse => f.write_str("Missing 'else'"),
             ParseErrorKind::InvalidReturnLoc => f.write_str("Can't return from top level"),
             ParseErrorKind::MissingTableBracket => f.write_str("Missing '['"),
             ParseErrorKind::MissingColumnName => f.write_str("Missing column name"),
@@ -297,12 +303,18 @@ impl Parser {
     }
 
     /// `assignment → IDENTIFIER ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" ) assignment
-    /// | lambda | pipe`
+    /// | lambda | pipe | ifthen`
     fn assignment(&mut self) -> Result<Expr, ParseError> {
         // Checked before `pipe`, which would otherwise read a lambda's
         // parameters as a variable or grouping and then trip on the `->`.
         if self.is_lambda_start() {
             return self.lambda();
+        }
+
+        // Checked before `pipe` like `lambda``,
+        // since if can't start a pipe.
+        if self.match_token(&[TokenType::If]).is_some() {
+            return self.if_then();
         }
 
         // parse the left side first
@@ -443,6 +455,22 @@ impl Parser {
         }
         self.consume(&TokenType::RParen, ParseErrorKind::UnclosedParen)?;
         Ok(params)
+    }
+
+    /// `ifthen → "if" expression "then" expression "else" expression`
+    /// with the "if" already consumed
+    fn if_then(&mut self) -> Result<Expr, ParseError> {
+        let condition = Box::new(self.expression()?);
+        self.consume(&TokenType::Then, ParseErrorKind::MissingThen)?;
+        let then_branch = Box::new(self.expression()?);
+        self.consume(&TokenType::Else, ParseErrorKind::MissingRequiredElse)?;
+        let else_branch = Box::new(self.expression()?);
+
+        Ok(Expr::IfThen {
+            condition,
+            then_branch,
+            else_branch,
+        })
     }
 
     /// `pipe → logicOr ( "|>" logicOr )*`

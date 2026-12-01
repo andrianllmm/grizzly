@@ -89,6 +89,12 @@ pub enum Expr {
     ///
     /// Behind an `Rc` so a function value can share the node instead of copying it.
     Lambda(Rc<Lambda>),
+    /// An if-then-else expression
+    IfThen {
+        condition: Box<Expr>,
+        then_branch: Box<Expr>,
+        else_branch: Box<Expr>,
+    },
 }
 
 /// One argument of a call: `expr`, or `name: expr` when named.
@@ -187,6 +193,15 @@ impl Expr {
                         statements.iter().for_each(|s| s.collect_names(names))
                     }
                 }
+            }
+            Expr::IfThen {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
+                condition.collect_names(names);
+                then_branch.collect_names(names);
+                else_branch.collect_names(names);
             }
         }
     }

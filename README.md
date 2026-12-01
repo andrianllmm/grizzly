@@ -57,17 +57,18 @@ Editor support: [VS Code extension](editors/vscode).
 
 ### Keywords
 
-| Keyword              | Purpose                        |
-| -------------------- | ------------------------------ |
-| `return`             | Return a value from a function |
-| `if` / `else`        | Conditional                    |
-| `match` / `case`     | Multi-branch conditional       |
-| `for` / `in`         | Loop over a `List`             |
-| `while`              | Loop while a condition holds   |
-| `and` / `or` / `not` | Boolean operators              |
-| `true` / `false`     | Boolean literals               |
-| `null`               | The absence of a value         |
-| `table`              | Introduces a table literal     |
+| Keyword               | Purpose                        |
+| --------------------  | ------------------------------ |
+| `return`              | Return a value from a function |
+| `if` / `else`         | Conditional                    |
+| `if` / `then` / `else`| In-line conditional            |
+| `match` / `case`      | Multi-branch conditional       |
+| `for` / `in`          | Loop over a `List`             |
+| `while`               | Loop while a condition holds   |
+| `and` / `or` / `not`  | Boolean operators              |
+| `true` / `false`      | Boolean literals               |
+| `null`                | The absence of a value         |
+| `table`               | Introduces a table literal     |
 
 ### Operators
 
@@ -184,8 +185,11 @@ expression  → assignment
 assignment  → IDENTIFIER ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" ) assignment
             | lambda
             | pipe
+            | ifthen
 
 lambda      → ( IDENTIFIER | "(" parameters? ")" ) "->" ( expression | block )
+
+ifthen      → "if" expression "then" expression "else" expression
 
 parameters  → parameter ( "," parameter )*
 
@@ -431,7 +435,7 @@ Operands are evaluated left to right, and both are evaluated before the operator
 - Calling a non-function: `Can only call functions`, a runtime error (exit 70)
 - Deep recursion: calls past a fixed depth limit raise `Stack overflow`, a runtime error (exit 70), instead of crashing the host
 
-Planned for Lab 5, not built yet: the `if ... then ... else` expression form, `match`/`case`, and string interpolation.
+Planned for Lab 5, not built yet: `match`/`case`, and string interpolation.
 
 ### Tables
 
