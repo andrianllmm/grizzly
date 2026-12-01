@@ -452,7 +452,7 @@ Planned for Lab 5, not built yet: `match`/`case`, and string interpolation.
 
 ### Tables
 
-`filter`, `sort`, `distinct`, `head`, `tail`, `slice`, `select`, `drop`, `add_col`, `update_col`, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+`filter`, `sort`, `distinct`, `head`, `tail`, `slice`, `select`, `drop`, `add_col`, `update_col`, `group_by`, `summarize`, the aggregates, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
@@ -506,6 +506,9 @@ A parameter can be variadic (`select(t, cols...)`) or optional (`sort`'s directi
 - A `summarize` expression runs once per group, with the group columns bound. Inside it, an aggregate call runs its argument once per row of the group and aggregates the results, so `sum(if tier == "vip" then revenue else 0)` works and `sum(salary) / count(salary)` combines two aggregates
 - Group context covers the `summarize` argument itself, not the body of a lambda it calls. Inside a lambda, and anywhere outside `summarize`, an aggregate takes a `List`: `mean(pull(t, salary))`. So `filter(t, salary > mean(salary))` is `Argument must be a list`; compute `avg = mean(pull(t, salary));` first and filter on `avg`
 - A non-group column outside an aggregate, e.g. `summarize(g, x: salary)`, is `Column 'salary' needs an aggregate`, and an aggregate inside an aggregate is `Aggregates can't nest` (exit 70)
+- Rows group by the equality rules, so `1` and `1.0` share a group, and so do `null`s
+- A named column with a group column's name is `Column 'x' already exists` (exit 70)
+- Another verb's row expression inside `summarize`, e.g. the condition in `count(filter(...))`, is ordinary row context, and so is a value piped into an aggregate: `xs |> sum` takes a `List`
 - Aggregates skip `null`s, see Nulls
 
 #### Cells and columns
@@ -595,7 +598,7 @@ Counts and indices are `Int`s; a negative one is `Argument must not be negative`
 | `count`     | `count(expr)`            | Number of values                                                        |
 | `fill_null` | `fill_null(x, default)`  | `default` when `x` is `null`, else `x`; works on any value              |
 
-Aggregates take a row expression inside `summarize` and a `List` elsewhere, see Group context.
+Aggregates take a row expression inside `summarize` and a `List` elsewhere, see Group context. `sum` stays an `Int` while every value is one, so it can overflow like `+`. `sum`, `mean`, and `median` of a non-number is `Values must be numbers`; `min` and `max` of mixed numbers and strings, or of `Bool`s, is `Values must be only numbers or only strings` (exit 70). A `NaN` makes `median`, `min`, and `max` `NaN`, since it has no place in the order.
 
 #### Wrapping a verb
 
