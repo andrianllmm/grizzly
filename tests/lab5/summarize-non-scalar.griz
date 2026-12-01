@@ -1,0 +1,2 @@
+t = table [ name | dept | level | salary, "Ana" | "eng" | "sr" | 60000, "Bo" | "ops" | "jr" | 40000, "Cy" | "eng" | "jr" | 50000, "Di" | "eng" | "sr" | 70000 ];
+summarize(t, x: [count(name)]);   # expect runtime error: Cell must be a scalar, got a list
