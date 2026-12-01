@@ -440,7 +440,7 @@ Planned for Lab 5, not built yet: `match`/`case`, and string interpolation.
 
 ### Tables
 
-`filter`, `select`, `drop`, `add_col`, `update_col`, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+`filter`, `sort`, `distinct`, `head`, `tail`, `slice`, `select`, `drop`, `add_col`, `update_col`, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
@@ -538,7 +538,7 @@ No native changes its arguments; each verb returns a new table. In the signature
 | `tail`     | `tail(t, n)`                | Last `n` rows                                              |
 | `slice`    | `slice(t, from, to)`        | Rows `from` up to but not including `to`, counting from 0  |
 
-A negative count or index is a runtime error (exit 70). `slice` clamps both ends to the row count. `sort` orders by the comparison rules and puts `null` cells last in either direction; a column mixing numbers and strings is a runtime error (exit 70).
+Counts and indices are `Int`s; a negative one is `Argument must not be negative` (exit 70). `slice` clamps both ends to the row count, and `from` past `to` gives no rows. `sort` orders by the comparison rules and puts `null` and `NaN` cells last in either direction; a column mixing numbers and strings, or holding `Bool`s, is `Column 'x' must hold only numbers or only strings` (exit 70). `distinct` compares cells by the equality rules, so `1` and `1.0` are one combination.
 
 **Columns**
 
@@ -929,6 +929,7 @@ The language design is grounded in tabular data transformation. Each decision ex
 - **Functions that capture their own binding are never freed.** A function holds its environment through an `Rc`, so `f = x -> x;` stores `f` in the same environment `f` captured, and neither reference count reaches zero. That memory lives until the process exits, which is harmless for a script or a REPL session, but a long-running program creating many such functions would grow.
 
 - **No vectorized or columnar execution.** Table verbs (`filter`, `add_col`, `summarize`, `sort`, ...) are implemented as tree-walking interpretation that re-evaluates the row expression once per row, rather than compiling to a columnar, batched execution plan. This is a scope simplification since it will not scale to real-sized datasets.
+- **Quadratic `distinct`.** Values don't hash, so `distinct` checks each row against the rows it has kept, which is O(n²) rather than pandas' hash-based O(n). Hashing would need equality to be transitive, which it isn't across `Int` and `Float` past 2⁵³ (`9007199254740992 == 9007199254740992.0` and `9007199254740993 == 9007199254740992.0`, but the two `Int`s differ), and a key for `NaN`, which never equals itself.
 
 - **Lambdas can't forward a row expression.** Lambdas have only value parameters, so a wrapper like `(t, cond) -> filter(t, cond)` evaluates `cond` at its call site, where the columns aren't bound. Wrappers capture what varies as values instead, see Wrapping a verb.
 
