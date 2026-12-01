@@ -1038,7 +1038,7 @@ pub fn is_truthy(val: &Value) -> bool {
 /// Whether two values are equal. Numbers compare by value across `Int` and
 /// `Float`, so `1 == 1.0`; any other mix of types is unequal. Lists compare
 /// element by element by this same rule, so `[1] == [1.0]`.
-fn is_equal(left: &Value, right: &Value) -> bool {
+pub fn is_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::List(l), Value::List(r)) => slices_equal(l, r),
         (Value::Table(l), Value::Table(r)) => {

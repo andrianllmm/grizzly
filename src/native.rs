@@ -2,7 +2,7 @@
 
 use crate::callable::Callable;
 use crate::evaluator::{
-    Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_truthy, ordering,
+    Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_equal, is_truthy, ordering,
 };
 use crate::params::{Arg, Arguments, Param};
 use crate::table::{Table, TableError};
@@ -46,11 +46,13 @@ pub enum Native {
     Tail,
     /// `slice(t, from, to)`: rows `from` up to but not including `to`.
     Slice,
+    /// `distinct(t, col...)`: the first row of each combination of `col`s.
+    Distinct,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 16] = [
+    pub const ALL: [Native; 17] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -67,6 +69,7 @@ impl Native {
         Native::Head,
         Native::Tail,
         Native::Slice,
+        Native::Distinct,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -87,6 +90,7 @@ impl Native {
             Native::Head => "head",
             Native::Tail => "tail",
             Native::Slice => "slice",
+            Native::Distinct => "distinct",
         }
     }
 
@@ -106,8 +110,10 @@ impl Native {
         ];
         const COUNT: &[Param] = &[Param::value("t"), Param::value("n")];
         const SLICE: &[Param] = &[Param::value("t"), Param::value("from"), Param::value("to")];
+        const DISTINCT: &[Param] = &[Param::value("t"), Param::any_columns("cols")];
         match self {
             Native::Sort => SORT,
+            Native::Distinct => DISTINCT,
             Native::Head | Native::Tail => COUNT,
             Native::Slice => SLICE,
             Native::Append => APPEND,
@@ -298,6 +304,31 @@ impl Callable for Native {
                 };
                 let rows: Vec<usize> = (from..to).collect();
                 Ok(Value::Table(Rc::new(table.rows(&rows))))
+            }
+            Native::Distinct => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // No columns means the whole row is the combination.
+                let names = arguments.many(1);
+                let keys: Vec<&[Value]> = if names.is_empty() {
+                    table.columns().iter().map(|c| c.as_slice()).collect()
+                } else {
+                    column_names(names)
+                        .map(|name| Ok(table.columns()[column_index(table, name)?].as_slice()))
+                        .collect::<Result<_, RuntimeError>>()?
+                };
+                // By the equality rules, so `1` and `1.0` are one combination.
+                // Values don't hash, so each row is checked against the kept
+                // ones: quadratic, fine at this scale.
+                let same = |a: usize, b: usize| keys.iter().all(|c| is_equal(&c[a], &c[b]));
+                let mut kept: Vec<usize> = Vec::new();
+                for row in 0..table.len() {
+                    if !kept.iter().any(|&earlier| same(earlier, row)) {
+                        kept.push(row);
+                    }
+                }
+                Ok(Value::Table(Rc::new(table.rows(&kept))))
             }
         }
     }
