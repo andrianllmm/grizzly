@@ -750,13 +750,10 @@ impl Interpreter {
                 let val = self.evaluate(value)?;
 
                 for case in cases {
-
                     let truth_flag = match &case.pattern.operator {
-                        Some(token) => binary(
-                            val.clone(),
-                            &token,
-                            self.evaluate(&case.pattern.body)?,
-                        ),
+                        Some(token) => {
+                            binary(val.clone(), token, self.evaluate(&case.pattern.body)?)
+                        }
                         None => Ok(Value::Bool(is_equal(
                             &val,
                             &self.evaluate(&case.pattern.body)?,
@@ -764,7 +761,7 @@ impl Interpreter {
                     };
 
                     if is_truthy(&truth_flag?) {
-                        return Ok(self.evaluate(&case.expression)?);
+                        return self.evaluate(&case.expression);
                     }
                 }
 
