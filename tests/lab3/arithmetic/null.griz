@@ -1,0 +1,9 @@
+null + 1;      # expect: null
+1 - null;      # expect: null
+null * 2.5;    # expect: null
+null / 0;      # expect: null
+1 % null;      # expect: null
+null ^ 2;      # expect: null
+null + null;   # expect: null
+-null;         # expect: null
+null + "a";    # expect: null
