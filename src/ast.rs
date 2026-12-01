@@ -101,10 +101,6 @@ pub enum Expr {
         cases: Vec<Rc<Case>>,
         else_branch: Option<Box<Expr>>,
     },
-    Pattern {
-        operator: Option<Token>,
-        body: Box<Expr>,
-    },
 }
 
 /// One argument of a call: `expr`, or `name: expr` when named.
@@ -142,10 +138,17 @@ pub enum LambdaBody {
     Block(Vec<Stmt>),
 }
 
+// Pattern is used for evaluating cases with values
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    pub operator: Option<Token>,
+    pub body: Box<Expr>,
+}
+
 /// The contents of a case
 #[derive(Debug, PartialEq)]
 pub struct Case {
-    pub pattern: Box<Expr>,
+    pub pattern: Box<Pattern>,
     pub expression: Box<Expr>,
 }
 
@@ -228,15 +231,12 @@ impl Expr {
             } => {
                 value.collect_names(names);
                 for case in cases {
-                    case.pattern.collect_names(names);
+                    case.pattern.body.collect_names(names);
                     case.expression.collect_names(names);
                 }
                 if let Some(else_branch) = else_branch {
                     else_branch.collect_names(names);
                 }
-            }
-            Expr::Pattern { body, .. } => {
-                body.collect_names(names);
             }
         }
     }

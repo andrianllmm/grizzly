@@ -153,8 +153,12 @@ pub fn print(expr: &Expr) -> String {
                 .iter()
                 .map(|case| {
                     format!(
-                        "(case {} {})",
-                        print(&case.pattern),
+                        "(case {} {} {})",
+                        match &case.pattern.operator {
+                            Some(op) => op.lexeme(),
+                            None => "==",
+                        },
+                        print(&case.pattern.body),
                         print(&case.expression)
                     )
                 })
@@ -168,13 +172,6 @@ pub fn print(expr: &Expr) -> String {
                     print(expression)
                 ),
                 None => format!("(match {} {})", print(value), cases.join(" ")),
-            }
-        }
-        Expr::Pattern { operator, body } => {
-            if let Some(op) = operator {
-                format!("{} {}", op.lexeme(), print(body))
-            } else {
-                format!("== {}", print(body))
             }
         }
     }
