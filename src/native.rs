@@ -63,11 +63,13 @@ pub enum Native {
     Max,
     /// `count(values)`: how many values there are.
     Count,
+    /// `summarize(t, name: agg, ...)`: one row per group of `t`.
+    Summarize,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 24] = [
+    pub const ALL: [Native; 25] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -92,7 +94,12 @@ impl Native {
         Native::Min,
         Native::Max,
         Native::Count,
+        Native::Summarize,
     ];
+
+    /// An aggregate's parameters inside a `summarize` argument, where it runs
+    /// its argument once per row of the group instead of taking a list.
+    pub const GROUP_AGGREGATE_PARAMS: &'static [Param] = &[Param::row("values")];
 
     pub fn name(&self) -> &'static str {
         match self {
@@ -120,6 +127,7 @@ impl Native {
             Native::Min => "min",
             Native::Max => "max",
             Native::Count => "count",
+            Native::Summarize => "summarize",
         }
     }
 
@@ -159,7 +167,7 @@ impl Native {
             Native::Head | Native::Tail => COUNT,
             Native::Slice => SLICE,
             Native::Append => APPEND,
-            Native::AddCol | Native::UpdateCol => NAMED_ROWS,
+            Native::AddCol | Native::UpdateCol | Native::Summarize => NAMED_ROWS,
             Native::FillNull => FILL_NULL,
             Native::Filter => FILTER,
             Native::Select | Native::Drop | Native::GroupBy => COLUMNS,
@@ -187,6 +195,16 @@ impl Callable for Native {
         arguments: Arguments,
     ) -> Result<Value, RuntimeError> {
         let error = |kind| RuntimeError::new(paren, kind);
+        // Before `argument`, since in a group an aggregate's argument is a
+        // row expression, not a value.
+        if let Some(aggregate) = self.aggregate() {
+            let values = match arguments.one(0) {
+                Some(Arg::Row(row)) => interpreter.eval_aggregate(row)?,
+                Some(Arg::Value(Value::List(values))) => values.to_vec(),
+                _ => return Err(error(wrong_type("a list"))),
+            };
+            return aggregate.apply(&values).map_err(error);
+        }
         let argument = arguments.value(0);
         match self {
             Native::Print => {
@@ -393,12 +411,50 @@ impl Callable for Native {
             | Native::Median
             | Native::Min
             | Native::Max
-            | Native::Count => {
-                let Value::List(values) = argument else {
-                    return Err(error(wrong_type("a list")));
+            | Native::Count => unreachable!("aggregates return above"),
+            Native::Summarize => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
                 };
-                let aggregate = self.aggregate().expect("an aggregate native");
-                aggregate.apply(values).map_err(error)
+                let keys = table.group_columns();
+                // An ungrouped table is one group, even with no rows, so it
+                // summarizes to one row.
+                let groups = if keys.is_empty() {
+                    vec![(0..table.len()).collect()]
+                } else {
+                    group_rows(table, keys)
+                };
+                let groups: Vec<Rc<Table>> = groups
+                    .iter()
+                    .map(|rows| Rc::new(table.rows(rows).grouped(keys.to_vec())))
+                    .collect();
+
+                // The group columns first, one cell per group.
+                let mut names: Vec<String> =
+                    keys.iter().map(|&k| table.names()[k].clone()).collect();
+                let mut columns: Vec<Rc<Vec<Value>>> = keys
+                    .iter()
+                    .map(|&k| Rc::new(groups.iter().map(|g| g.columns()[k][0].clone()).collect()))
+                    .collect();
+                // Then each named column, in the order written.
+                for (name, arg) in arguments.pairs(1) {
+                    let Arg::Row(row) = arg else {
+                        unreachable!("a named row parameter takes row expressions")
+                    };
+                    if names.iter().any(|n| n == name.lexeme()) {
+                        return Err(RuntimeError::new(name, RuntimeErrorKind::ColumnExists));
+                    }
+                    let column = groups
+                        .iter()
+                        .map(|group| interpreter.eval_group(row, Rc::clone(group)))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    names.push(name.lexeme().to_string());
+                    columns.push(Rc::new(column));
+                }
+                // `Table::new` rejects a non-scalar result, e.g. `x: [1]`.
+                Table::new(names, columns)
+                    .map(|table| Value::Table(Rc::new(table)))
+                    .map_err(|e| error(RuntimeErrorKind::InvalidTable(e)))
             }
         }
     }
