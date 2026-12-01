@@ -82,6 +82,8 @@ pub enum RuntimeErrorKind {
     ColumnExists,
     /// A `sort` column holding cells that don't compare, e.g. numbers and strings.
     UnsortableColumn,
+    /// A row count or index below zero, e.g. `head(t, -1)`.
+    NegativeArgument,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
     /// A match with no matches through its cases and has no else branch
@@ -138,6 +140,7 @@ impl Display for RuntimeError {
             RuntimeErrorKind::ColumnExists => {
                 format!("Column '{}' already exists", self.token.lexeme())
             }
+            RuntimeErrorKind::NegativeArgument => "Argument must not be negative".to_string(),
             RuntimeErrorKind::UnsortableColumn => format!(
                 "Column '{}' must hold only numbers or only strings",
                 self.token.lexeme()
