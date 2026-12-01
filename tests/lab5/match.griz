@@ -1,0 +1,35 @@
+x = true;
+match x {
+    case == true => print("is true")    # expect: is true
+    else => print("is false")
+};
+
+x = false;
+match x {
+    case == true => print("is true")
+    else => print("is false")           # expect: is false
+};
+
+x = 2;
+match x {
+    case == 1 => print("first")
+    case == 2 => print("second")        # expect: second
+    else => print("third")
+};
+
+match x {
+    case == 2 => print("first")         # expect: first
+    case == 2 => print("second")        
+    else => print("third")
+};
+
+match x {
+    case 2 => print("success")          # expect: success
+    else => print("fail")
+};
+
+y = match x {
+    case 2 => 1 + 1
+    else => 2
+};
+print(y);                               # expect: 2

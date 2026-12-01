@@ -1,0 +1,5 @@
+x = false;
+match x {
+    case true => print("evaluated")
+};
+# expect runtime error: No case matched
