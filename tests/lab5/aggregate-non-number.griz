@@ -1,0 +1,1 @@
+mean([1, "a"]);   # expect runtime error: Values must be numbers

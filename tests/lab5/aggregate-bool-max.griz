@@ -1,0 +1,1 @@
+max([true]);   # expect runtime error: Values must be only numbers or only strings

@@ -1,0 +1,6 @@
+print(sum([1, null, 2]));        # expect: 3
+print(mean([1, null, 2]));       # expect: 1.5
+print(median([null, 5, 1]));     # expect: 3.0
+print(min([null, 2, 1]));        # expect: 1
+print(max([null, 2, 1]));        # expect: 2
+print(count([null, 1, null]));   # expect: 1

@@ -1,0 +1,2 @@
+t = table [ name | salary, "Ana" | 60000, "Bo" | 40000 ];
+filter(t, salary > mean(salary));   # expect runtime error: Argument must be a list
