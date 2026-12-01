@@ -122,6 +122,10 @@ impl Table {
         }
     }
 
+    pub fn group_columns(&self) -> &[usize] {
+        &self.group_columns
+    }
+
     /// Number of rows.
     pub fn len(&self) -> usize {
         self.columns.first().map_or(0, |c| c.len())
