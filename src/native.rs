@@ -48,11 +48,13 @@ pub enum Native {
     Slice,
     /// `distinct(t, col...)`: the first row of each combination of `col`s.
     Distinct,
+    /// `group_by(t, col...)`: `t` with those columns marked for `summarize`.
+    GroupBy,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 17] = [
+    pub const ALL: [Native; 18] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -70,6 +72,7 @@ impl Native {
         Native::Tail,
         Native::Slice,
         Native::Distinct,
+        Native::GroupBy,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -91,6 +94,7 @@ impl Native {
             Native::Tail => "tail",
             Native::Slice => "slice",
             Native::Distinct => "distinct",
+            Native::GroupBy => "group_by",
         }
     }
 
@@ -120,7 +124,7 @@ impl Native {
             Native::AddCol | Native::UpdateCol => NAMED_ROWS,
             Native::FillNull => FILL_NULL,
             Native::Filter => FILTER,
-            Native::Select | Native::Drop => COLUMNS,
+            Native::Select | Native::Drop | Native::GroupBy => COLUMNS,
             Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
                 VALUE
             }
@@ -323,6 +327,20 @@ impl Callable for Native {
                     .map(|rows| rows[0])
                     .collect();
                 Ok(Value::Table(Rc::new(table.rows(&first_rows))))
+            }
+            Native::GroupBy => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let mut keys = Vec::new();
+                for name in column_names(arguments.many(1)) {
+                    let index = column_index(table, name)?;
+                    // Naming a column twice marks it once.
+                    if !keys.contains(&index) {
+                        keys.push(index);
+                    }
+                }
+                Ok(Value::Table(Rc::new(table.grouped(keys))))
             }
         }
     }
