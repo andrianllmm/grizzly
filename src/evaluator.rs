@@ -843,6 +843,8 @@ fn unary(operator: &Token, right: Value) -> Result<Value, RuntimeError> {
                 .ok_or(RuntimeErrorKind::IntegerOverflow),
             // Negating a float only flips its sign bit, so it can't overflow.
             Value::Float(n) => Ok(Value::Float(-n)),
+            // A missing value stays missing, as in the binary operators.
+            Value::Null => Ok(Value::Null),
             _ => Err(RuntimeErrorKind::OperandNotNumber),
         }
         .map_err(|kind| RuntimeError::new(operator, kind)),
@@ -865,6 +867,10 @@ fn binary(left: Value, operator: &Token, right: Value) -> Result<Value, RuntimeE
         TokenType::And | TokenType::Or => Ok(Value::Bool(is_truthy(&right))),
         TokenType::Equals => Ok(Value::Bool(is_equal(&left, &right))),
         TokenType::NotEquals => Ok(Value::Bool(!is_equal(&left, &right))),
+        // Only arithmetic and comparison are left. `null` is a missing value,
+        // so anything computed from it is missing too, e.g. a revenue from a
+        // missing quantity. It's falsey, so `filter` drops those rows.
+        _ if matches!(left, Value::Null) || matches!(right, Value::Null) => Ok(Value::Null),
         TokenType::Less | TokenType::LessEquals | TokenType::More | TokenType::MoreEquals => {
             let ordering = ordering(&left, &right).map_err(error)?;
             Ok(Value::Bool(compare(operator, ordering)))
