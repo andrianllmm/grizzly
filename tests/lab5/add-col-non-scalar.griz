@@ -1,0 +1,2 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+add_col(t, tags: [dept]);   # expect runtime error: Cell must be a scalar, got a list

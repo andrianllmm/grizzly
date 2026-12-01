@@ -1,0 +1,2 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+add_col(t, a: 1, a: 2);   # expect runtime error: Duplicate argument 'a'

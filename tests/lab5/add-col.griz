@@ -1,0 +1,15 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(add_col(t, bonus: salary / 10, senior: salary > 50000));   # expect: name | dept | salary | bonus | senior
+                                                                 # expect: -----+------+--------+-------+-------
+                                                                 # expect: Ana  | eng  | 60000  | 6000  | true
+                                                                 # expect: Bo   | ops  | 40000  | 4000  | false
+                                                                 # expect: Cy   | eng  | 55000  | 5500  | true
+print(add_col(t, bonus: salary / 10, total: salary + bonus) |> select(total));   # expect: total
+                                                                               # expect: -----
+                                                                               # expect: 66000
+                                                                               # expect: 44000
+                                                                               # expect: 60500
+print(add_col(t) == t);   # expect: true
+print(t |> add_col(one: 1) |> length);   # expect: 3
+print(add_col(table [ a ], b: 1 / 0));   # expect: a | b
+                                         # expect: --+--
