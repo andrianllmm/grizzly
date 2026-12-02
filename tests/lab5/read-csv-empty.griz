@@ -1,0 +1,1 @@
+read_csv("data/empty.csv");   # expect runtime error: Missing header

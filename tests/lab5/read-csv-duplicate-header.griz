@@ -1,0 +1,1 @@
+read_csv("data/dup-header.csv");   # expect runtime error: Duplicate column 'a'

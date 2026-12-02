@@ -17,6 +17,8 @@ mod callable;
 mod environment;
 #[path = "../../../src/evaluator.rs"]
 mod evaluator;
+#[path = "../../../src/format/mod.rs"]
+mod format;
 #[path = "../../../src/function.rs"]
 mod function;
 #[path = "../../../src/keyword.rs"]

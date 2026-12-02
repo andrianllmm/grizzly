@@ -1,0 +1,2 @@
+a = table [ k, 1 ];
+join(a, 1, on: k);   # expect runtime error: Argument must be a table

@@ -1,0 +1,3 @@
+emp = table [ name | dept, "Ana" | "eng", "Bo" | "ops", "Cy" | "eng", "Di" | null, "Ed" | "hr" ];
+dept = table [ dept | floor, "eng" | 3, "ops" | 2, "ops" | 5, null | 9 ];
+emp |> join(dept, on: dept) |> length() |> print();   # expect: 4

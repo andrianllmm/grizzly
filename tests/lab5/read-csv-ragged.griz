@@ -1,0 +1,1 @@
+read_csv("data/ragged.csv");   # expect runtime error: Line 3 has 1 cells but header has 2

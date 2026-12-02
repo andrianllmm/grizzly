@@ -1,0 +1,4 @@
+e = first_row(table [ a | b ]);
+print(e);                          # expect: a | b
+                                   # expect: --+--
+print(length(e));                  # expect: 0

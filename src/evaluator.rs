@@ -3,6 +3,7 @@
 use crate::ast::{Argument, Expr, Parameter, Stmt};
 use crate::callable::Callable;
 use crate::environment::Environment;
+use crate::format::FormatError;
 use crate::function::Function;
 use crate::native::{ALL, Native};
 use crate::params::{Arg, Arguments, Kind, Param, RowExpr, Shape, Slot};
@@ -13,6 +14,7 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::rc::Rc;
 
 /// An error raised while evaluating.
@@ -92,6 +94,16 @@ pub enum RuntimeErrorKind {
     NeedsAggregate,
     /// An aggregate inside another's argument, e.g. `sum(count(x))`.
     AggregatesCantNest,
+    /// `get` on a table that doesn't have exactly one row.
+    NotOneRow { found: usize },
+    /// `concat` of tables whose column names differ.
+    MismatchedColumns,
+    /// A file that couldn't be read, e.g. a missing path.
+    CantRead(String),
+    /// A file that couldn't be written, e.g. a missing folder.
+    CantWrite(String),
+    /// A file whose text isn't a table, e.g. a ragged CSV row.
+    InvalidFile(FormatError),
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
     /// A match with no matches through its cases and has no else branch
@@ -161,6 +173,13 @@ impl Display for RuntimeError {
                 "Column '{}' must hold only numbers or only strings",
                 self.token.lexeme()
             ),
+            RuntimeErrorKind::NotOneRow { found } => {
+                format!("Expected one row but got {}", found)
+            }
+            RuntimeErrorKind::MismatchedColumns => "Tables must have the same columns".to_string(),
+            RuntimeErrorKind::CantRead(path) => format!("Can't read '{}'", path),
+            RuntimeErrorKind::CantWrite(path) => format!("Can't write '{}'", path),
+            RuntimeErrorKind::InvalidFile(error) => error.to_string(),
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
@@ -187,6 +206,9 @@ pub struct Interpreter {
     /// Where the current expression runs, which decides what an aggregate
     /// takes.
     context: Context,
+    /// What relative file paths resolve against, or `None` for the working
+    /// directory. File mode sets it to the script's folder.
+    base_dir: Option<PathBuf>,
 }
 
 /// Where an expression runs. Only the aggregates care: inside a `summarize`
@@ -223,6 +245,21 @@ impl Interpreter {
             err,
             call_depth: 0,
             context: Context::Plain,
+            base_dir: None,
+        }
+    }
+
+    /// Resolves relative file paths against `dir` from now on.
+    pub fn set_base_dir(&mut self, dir: PathBuf) {
+        self.base_dir = Some(dir);
+    }
+
+    /// `path` as the files natives open it: absolute paths as is, relative
+    /// ones under the base directory.
+    pub fn resolve_path(&self, path: &str) -> PathBuf {
+        match &self.base_dir {
+            Some(dir) => dir.join(path),
+            None => PathBuf::from(path),
         }
     }
 

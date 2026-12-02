@@ -1,5 +1,5 @@
 //! Natives that choose or change a table's columns: `select`, `drop`,
-//! `add_col`, and `update_col`.
+//! `add_col`, `update_col`, and `rename`.
 
 use super::{Native, column_names, table_argument};
 use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index};
@@ -10,6 +10,7 @@ use crate::value::Value;
 use std::rc::Rc;
 
 const COLUMNS: &[Param] = &[Param::value("t"), Param::columns("cols")];
+const PAIRS: &[Param] = &[Param::value("t"), Param::named_columns("cols")];
 const NAMED_ROWS: &[Param] = &[Param::value("t"), Param::named_rows("cols")];
 
 /// `select(t, col...)`: those columns of `t`, in the order given.
@@ -79,6 +80,36 @@ fn update_col(
     set_columns(interpreter, paren, arguments, |table, name| {
         column_index(table, name).map(Some)
     })
+}
+
+/// `rename(t, old: new, ...)`: `t` with those columns renamed, in place.
+pub const RENAME: Native = Native::new("rename", PAIRS, rename);
+
+fn rename(
+    _: &mut Interpreter,
+    paren: &Token,
+    arguments: &Arguments,
+) -> Result<Value, RuntimeError> {
+    let table = table_argument(arguments, paren)?;
+    let mut names = table.names().to_vec();
+    // In the order written, so a later pair sees the names made before it.
+    for (old, arg) in arguments.pairs(1) {
+        let Arg::Column(new) = arg else {
+            unreachable!("a named column parameter takes column names")
+        };
+        let index = names
+            .iter()
+            .position(|name| name == old.lexeme())
+            .ok_or_else(|| RuntimeError::new(old, RuntimeErrorKind::UnknownColumn))?;
+        if names.iter().any(|name| name == new.lexeme()) {
+            return Err(RuntimeError::new(new, RuntimeErrorKind::ColumnExists));
+        }
+        names[index] = new.lexeme().to_string();
+    }
+    // Same columns, shared, under the new names.
+    let table = Table::new(names, table.columns().to_vec())
+        .map_err(|e| RuntimeError::new(paren, RuntimeErrorKind::InvalidTable(e)))?;
+    Ok(Value::Table(Rc::new(table)))
 }
 
 /// Where a column goes: `None` appends it, `Some` replaces that one.

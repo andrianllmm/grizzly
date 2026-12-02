@@ -1,0 +1,1 @@
+read_csv("data/nope.csv");   # expect runtime error: Can't read 'data/nope.csv'

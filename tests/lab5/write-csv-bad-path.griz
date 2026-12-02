@@ -1,0 +1,1 @@
+write_csv(table [ a, 1 ], "data/nope/x.csv");   # expect runtime error: Can't write 'data/nope/x.csv'

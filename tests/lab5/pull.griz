@@ -1,0 +1,8 @@
+t = table [ name | salary, "Ana" | 60000, "Bo" | null ];
+print(pull(t, name));              # expect: [Ana, Bo]
+print(t |> pull(salary));          # expect: [60000, null]
+print(pull(table [ a ], a));       # expect: []
+total = 0;
+for s in pull(table [ n, 1, 2, 3 ], n) { total = total + s; }
+print(total);                      # expect: 6
+print(sum(pull(table [ n, 1, 2, 3 ], n)));   # expect: 6

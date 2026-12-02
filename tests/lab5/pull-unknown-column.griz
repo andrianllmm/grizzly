@@ -1,0 +1,1 @@
+pull(table [ a, 1 ], b);   # expect runtime error: Unknown column 'b'

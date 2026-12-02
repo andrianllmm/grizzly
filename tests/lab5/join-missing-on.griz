@@ -1,0 +1,2 @@
+a = table [ k, 1 ];
+join(a, a);   # expect runtime error: Missing argument 'on'

@@ -57,6 +57,15 @@ impl Param {
         }
     }
 
+    /// A variadic positional parameter taking at least one value.
+    pub const fn values(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Value,
+            shape: Shape::Variadic { min: 1 },
+        }
+    }
+
     /// A variadic positional parameter taking at least one column name.
     pub const fn columns(name: &'static str) -> Param {
         Param {
@@ -72,6 +81,33 @@ impl Param {
             name,
             kind: Kind::Column,
             shape: Shape::Variadic { min: 0 },
+        }
+    }
+
+    /// A named parameter taking a column name, e.g. `on: dept`.
+    pub const fn named_column(name: &'static str, required: bool) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::Named { required },
+        }
+    }
+
+    /// An optional named parameter taking one of `words`, e.g. `how: left`.
+    pub const fn named_option(name: &'static str, words: &'static [&'static str]) -> Param {
+        Param {
+            name,
+            kind: Kind::Option(words),
+            shape: Shape::Named { required: false },
+        }
+    }
+
+    /// Any number of `old: new` pairs of column names, e.g. `dept: department`.
+    pub const fn named_columns(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::NamedRest,
         }
     }
 
@@ -104,7 +140,6 @@ pub enum Kind {
 /// at most one `Variadic`. The first parameter takes a `Value`, since a piped
 /// value always lands there.
 #[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub enum Shape {
     /// Exactly one positional argument.
     Required,

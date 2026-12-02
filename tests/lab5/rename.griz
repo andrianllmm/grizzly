@@ -1,0 +1,8 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000 ];
+print(rename(t, dept: department));   # expect: name | department | salary
+                                      # expect: -----+------------+-------
+                                      # expect: Ana  | eng        | 60000
+print(t |> rename(dept: department, salary: pay));   # expect: name | department | pay
+                                                     # expect: -----+------------+------
+                                                     # expect: Ana  | eng        | 60000
+print(t == table [ name | dept | salary, "Ana" | "eng" | 60000 ]);   # expect: true

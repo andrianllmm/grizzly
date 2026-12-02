@@ -1,0 +1,1 @@
+read_csv("data/unclosed.csv");   # expect runtime error: Unclosed quote starting on line 2

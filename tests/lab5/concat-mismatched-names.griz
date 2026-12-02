@@ -1,0 +1,1 @@
+concat(table [ x, 1 ], table [ y, 2 ]);   # expect runtime error: Tables must have the same columns

@@ -1,0 +1,2 @@
+t = table [ a, 1 ];
+rename(t, x: y);   # expect runtime error: Unknown column 'x'

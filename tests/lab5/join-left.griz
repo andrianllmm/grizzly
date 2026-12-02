@@ -1,0 +1,10 @@
+emp = table [ name | dept, "Ana" | "eng", "Bo" | "ops", "Cy" | "eng", "Di" | null, "Ed" | "hr" ];
+dept = table [ dept | floor, "eng" | 3, "ops" | 2, "ops" | 5, null | 9 ];
+print(join(emp, dept, on: dept, how: left));   # expect: name | dept | floor
+                                               # expect: -----+------+------
+                                               # expect: Ana  | eng  | 3
+                                               # expect: Bo   | ops  | 2
+                                               # expect: Bo   | ops  | 5
+                                               # expect: Cy   | eng  | 3
+                                               # expect: Di   | null | null
+                                               # expect: Ed   | hr   | null

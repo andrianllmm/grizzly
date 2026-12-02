@@ -1,0 +1,1 @@
+concat(table [ x, 1 ], 1);   # expect runtime error: Argument must be a table

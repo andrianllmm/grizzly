@@ -1,0 +1,3 @@
+t = read_csv("data/quoted.csv");
+print(length(t));                  # expect: 3
+print(t == table [ name | note, "Ana" | "a, b", "Bo" | "say \"hi\"", "Cy" | "line1\nline2" ]);   # expect: true
