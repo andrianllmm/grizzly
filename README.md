@@ -1,6 +1,6 @@
 <div align="center">
   <h3>Grizzly</h3>
-  <img src="assets/logo.svg" alt="Grizzly logo" width="80">
+  <img src="assets/logo.gif" alt="Grizzly logo" width="120">
 </div>
 
 ## Creators
