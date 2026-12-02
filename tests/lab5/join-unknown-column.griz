@@ -1,0 +1,3 @@
+a = table [ k | x, 1 | "a" ];
+b = table [ j | y, 1 | "b" ];
+join(a, b, on: k);   # expect runtime error: Unknown column 'k'

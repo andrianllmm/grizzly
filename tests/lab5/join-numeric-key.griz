@@ -1,0 +1,5 @@
+a = table [ k | x, 1 | "a", 2 | "b" ];
+b = table [ k | y, 1.0 | "p", 3 | "q" ];
+print(join(a, b, on: k));   # expect: k | x | y
+                            # expect: --+---+--
+                            # expect: 1 | a | p

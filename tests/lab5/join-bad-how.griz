@@ -1,0 +1,2 @@
+a = table [ k, 1 ];
+join(a, a, on: k, how: outer);   # expect runtime error: Expected one of: inner, left
