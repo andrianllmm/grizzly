@@ -1,0 +1,1 @@
+write_csv(1, "data/_out-x.csv");   # expect runtime error: Argument must be a table

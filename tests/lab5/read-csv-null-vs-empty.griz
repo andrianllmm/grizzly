@@ -1,0 +1,6 @@
+t = read_csv("data/nulls.csv");
+print(t == table [ a | b, 1 | null, null | "" ]);   # expect: true
+print(t);                          # expect: a    | b
+                                   # expect: -----+-----
+                                   # expect: 1    | null
+                                   # expect: null |

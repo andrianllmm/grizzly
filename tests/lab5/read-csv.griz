@@ -1,0 +1,7 @@
+t = read_csv("data/mixed.csv");
+print(t);                          # expect: id  | name | score | active
+                                   # expect: ----+------+-------+-------
+                                   # expect: 105 | Ana  | 1.5   | true
+                                   # expect: A12 | Bo   | 2.0   | false
+                                   # expect: 7   | Cy   | null  | true
+print(select(t, id) == table [ id, "105", "A12", "7" ]);   # expect: true

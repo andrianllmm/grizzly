@@ -1,0 +1,3 @@
+t = table [ id | note | n, "A12" | "a, b" | 1.0, "7" | "" | null, "x" | "say \"hi\"\nthere" | -3 ];
+write_csv(t, "data/_out-write.csv");
+print(read_csv("data/_out-write.csv") == t);   # expect: true

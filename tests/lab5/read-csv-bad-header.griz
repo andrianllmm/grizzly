@@ -1,0 +1,1 @@
+read_csv("data/bad-header.csv");   # expect runtime error: Invalid column name 'first name'

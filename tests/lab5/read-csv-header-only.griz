@@ -1,0 +1,4 @@
+t = read_csv("data/header-only.csv");
+print(length(t));                  # expect: 0
+print(t);                          # expect: a | b
+                                   # expect: --+--
