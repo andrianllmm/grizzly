@@ -218,9 +218,8 @@ impl<'a> Scanner<'a> {
         let mut s = String::new();
 
         while !self.is_at_end() && self.peek() != '\n' && self.peek() != '"' {
-
             if self.peek() == '{' {
-                self.add_token(TokenType::String(s.clone())); 
+                self.add_token(TokenType::String(s.clone()));
                 s.clear();
                 self.start = self.current;
                 self.advance();
@@ -303,17 +302,17 @@ impl<'a> Scanner<'a> {
     }
 
     /// Scans interpolation inside a string
-    fn scan_interpolation(&mut self) -> bool{
+    fn scan_interpolation(&mut self) -> bool {
         let mut brace_depth = 0;
 
         self.add_token(TokenType::InterpolationStart);
-    
+
         loop {
             if self.is_at_end() || self.peek() == '\n' {
                 self.error(ScanErrorKind::UnterminatedInterpolation);
                 return false;
             }
-    
+
             self.start = self.current;
 
             // A } at depth zero ends this interpolation. Nested braces remain
@@ -324,7 +323,7 @@ impl<'a> Scanner<'a> {
                 self.start = self.current;
                 return true;
             }
-    
+
             match self.peek() {
                 '{' => {
                     brace_depth += 1;
