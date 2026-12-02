@@ -102,6 +102,15 @@ impl Param {
         }
     }
 
+    /// Any number of `old: new` pairs of column names, e.g. `dept: department`.
+    pub const fn named_columns(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::NamedRest,
+        }
+    }
+
     /// Any number of `name: row` pairs, e.g. `bonus: salary * 0.1`.
     pub const fn named_rows(name: &'static str) -> Param {
         Param {
