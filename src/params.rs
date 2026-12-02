@@ -39,12 +39,39 @@ impl Param {
         }
     }
 
+    /// A required positional parameter taking a column name.
+    pub const fn column(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::Required,
+        }
+    }
+
+    /// An optional positional parameter taking one of `words`.
+    pub const fn option(name: &'static str, words: &'static [&'static str]) -> Param {
+        Param {
+            name,
+            kind: Kind::Option(words),
+            shape: Shape::Optional,
+        }
+    }
+
     /// A variadic positional parameter taking at least one column name.
     pub const fn columns(name: &'static str) -> Param {
         Param {
             name,
             kind: Kind::Column,
             shape: Shape::Variadic { min: 1 },
+        }
+    }
+
+    /// A variadic positional parameter taking any number of column names.
+    pub const fn any_columns(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::Variadic { min: 0 },
         }
     }
 
@@ -60,7 +87,6 @@ impl Param {
 
 /// What the native receives for an argument.
 #[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub enum Kind {
     /// The evaluated argument, as for any call.
     Value,
@@ -156,7 +182,6 @@ impl Arguments {
     }
 }
 
-#[expect(dead_code, reason = "used by the table verbs after filter")]
 impl Arguments {
     /// A single-argument slot's argument, or `None` if it was left out.
     pub fn one(&self, index: usize) -> Option<&Arg> {

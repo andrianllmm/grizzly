@@ -1,0 +1,10 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(distinct(t, dept));          # expect: name | dept | salary
+                                   # expect: -----+------+-------
+                                   # expect: Ana  | eng  | 60000
+                                   # expect: Bo   | ops  | 40000
+print(t |> distinct(dept) |> select(dept));   # expect: dept
+                                              # expect: ----
+                                              # expect: eng
+                                              # expect: ops
+print(distinct(t, dept, salary) == t);        # expect: true

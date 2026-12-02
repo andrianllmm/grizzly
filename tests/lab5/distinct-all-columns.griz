@@ -1,0 +1,7 @@
+t = table [ a | b, 1 | "x", 1 | "y", 1.0 | "x", null | "x", null | "x" ];
+print(distinct(t));   # expect: a    | b
+                      # expect: -----+--
+                      # expect: 1    | x
+                      # expect: 1    | y
+                      # expect: null | x
+print(length(distinct(table [ a ])));   # expect: 0

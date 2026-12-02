@@ -1,11 +1,14 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
 use crate::callable::Callable;
-use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_truthy};
+use crate::evaluator::{
+    Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_equal, is_truthy, ordering,
+};
 use crate::params::{Arg, Arguments, Param};
 use crate::table::{Table, TableError};
 use crate::token::Token;
 use crate::value::Value;
+use std::cmp::Ordering;
 use std::rc::Rc;
 
 /// A built-in function.
@@ -35,11 +38,21 @@ pub enum Native {
     UpdateCol,
     /// `fill_null(x, default)`: `default` when `x` is `null`, else `x`.
     FillNull,
+    /// `sort(t, col, asc | desc)`: the rows of `t`, stably ordered by `col`.
+    Sort,
+    /// `head(t, n)`: the first `n` rows of `t`.
+    Head,
+    /// `tail(t, n)`: the last `n` rows of `t`.
+    Tail,
+    /// `slice(t, from, to)`: rows `from` up to but not including `to`.
+    Slice,
+    /// `distinct(t, col...)`: the first row of each combination of `col`s.
+    Distinct,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 12] = [
+    pub const ALL: [Native; 17] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -52,6 +65,11 @@ impl Native {
         Native::AddCol,
         Native::UpdateCol,
         Native::FillNull,
+        Native::Sort,
+        Native::Head,
+        Native::Tail,
+        Native::Slice,
+        Native::Distinct,
     ];
 
     pub fn name(&self) -> &'static str {
@@ -68,6 +86,11 @@ impl Native {
             Native::AddCol => "add_col",
             Native::UpdateCol => "update_col",
             Native::FillNull => "fill_null",
+            Native::Sort => "sort",
+            Native::Head => "head",
+            Native::Tail => "tail",
+            Native::Slice => "slice",
+            Native::Distinct => "distinct",
         }
     }
 
@@ -80,7 +103,19 @@ impl Native {
         const COLUMNS: &[Param] = &[Param::value("t"), Param::columns("cols")];
         const NAMED_ROWS: &[Param] = &[Param::value("t"), Param::named_rows("cols")];
         const FILL_NULL: &[Param] = &[Param::value("x"), Param::value("default")];
+        const SORT: &[Param] = &[
+            Param::value("t"),
+            Param::column("col"),
+            Param::option("direction", &["asc", "desc"]),
+        ];
+        const COUNT: &[Param] = &[Param::value("t"), Param::value("n")];
+        const SLICE: &[Param] = &[Param::value("t"), Param::value("from"), Param::value("to")];
+        const DISTINCT: &[Param] = &[Param::value("t"), Param::any_columns("cols")];
         match self {
+            Native::Sort => SORT,
+            Native::Distinct => DISTINCT,
+            Native::Head | Native::Tail => COUNT,
+            Native::Slice => SLICE,
             Native::Append => APPEND,
             Native::AddCol | Native::UpdateCol => NAMED_ROWS,
             Native::FillNull => FILL_NULL,
@@ -234,6 +269,114 @@ impl Callable for Native {
                 Value::Null => Ok(arguments.value(1).clone()),
                 value => Ok(value.clone()),
             },
+            Native::Sort => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let name = arguments.column(1).expect("a required column");
+                let column = &table.columns()[column_index(table, name)?];
+                // Checked before sorting, since `sort_by`'s comparison can't fail.
+                if !is_sortable(column) {
+                    return Err(RuntimeError::new(name, RuntimeErrorKind::UnsortableColumn));
+                }
+                let descending = arguments.option(2) == Some("desc");
+                let mut order: Vec<usize> = (0..table.len()).collect();
+                // `sort_by` is stable, so ties keep their order.
+                order.sort_by(|&a, &b| sort_order(&column[a], &column[b], descending));
+                Ok(Value::Table(Rc::new(table.rows(&order))))
+            }
+            Native::Head | Native::Tail | Native::Slice => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // Each bound clamped to the row count, so any count past the
+                // end means all rows.
+                let len = table.len();
+                let bound = |index| row_bound(arguments.value(index), len).map_err(error);
+                let (from, to) = match self {
+                    Native::Head => (0, bound(1)?),
+                    Native::Tail => (len - bound(1)?, len),
+                    _ => {
+                        let (from, to) = (bound(1)?, bound(2)?);
+                        // `from` past `to` is an empty range, not an error.
+                        (from.min(to), to)
+                    }
+                };
+                let rows: Vec<usize> = (from..to).collect();
+                Ok(Value::Table(Rc::new(table.rows(&rows))))
+            }
+            Native::Distinct => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                // No columns means the whole row is the combination.
+                let names = arguments.many(1);
+                let keys: Vec<&[Value]> = if names.is_empty() {
+                    table.columns().iter().map(|c| c.as_slice()).collect()
+                } else {
+                    column_names(names)
+                        .map(|name| Ok(table.columns()[column_index(table, name)?].as_slice()))
+                        .collect::<Result<_, RuntimeError>>()?
+                };
+                // By the equality rules, so `1` and `1.0` are one combination.
+                // Values don't hash, so each row is checked against the kept
+                // ones: quadratic, fine at this scale.
+                let same = |a: usize, b: usize| keys.iter().all(|c| is_equal(&c[a], &c[b]));
+                let mut kept: Vec<usize> = Vec::new();
+                for row in 0..table.len() {
+                    if !kept.iter().any(|&earlier| same(earlier, row)) {
+                        kept.push(row);
+                    }
+                }
+                Ok(Value::Table(Rc::new(table.rows(&kept))))
+            }
+        }
+    }
+}
+
+/// A row count or index argument, clamped to `len`.
+fn row_bound(value: &Value, len: usize) -> Result<usize, RuntimeErrorKind> {
+    match *value {
+        Value::Int(n) if n < 0 => Err(RuntimeErrorKind::NegativeArgument),
+        // Too big for `usize` is past the end anyway.
+        Value::Int(n) => Ok(usize::try_from(n).map_or(len, |n| n.min(len))),
+        _ => Err(wrong_type("an integer")),
+    }
+}
+
+/// Whether every cell orders against every other: all numbers or all
+/// strings, ignoring `null`s.
+fn is_sortable(column: &[Value]) -> bool {
+    let mut cells = column.iter().filter(|cell| !matches!(cell, Value::Null));
+    // `first` against itself too, so a lone `Bool` doesn't pass.
+    let Some(first) = cells.clone().next() else {
+        return true;
+    };
+    cells.all(|cell| ordering(first, cell).is_ok())
+}
+
+/// How two cells of a sortable column order. `null` and `NaN` have no
+/// ordering, so they go last in either direction.
+fn sort_order(a: &Value, b: &Value, descending: bool) -> Ordering {
+    let unordered = |cell: &Value| match cell {
+        Value::Null => true,
+        Value::Float(n) => n.is_nan(),
+        _ => false,
+    };
+    match (unordered(a), unordered(b)) {
+        (true, true) => Ordering::Equal,
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        (false, false) => {
+            let ordering = ordering(a, b)
+                .ok()
+                .flatten()
+                .expect("a sortable column's ordered cells compare");
+            if descending {
+                ordering.reverse()
+            } else {
+                ordering
+            }
         }
     }
 }

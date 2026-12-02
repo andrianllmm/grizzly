@@ -80,6 +80,10 @@ pub enum RuntimeErrorKind {
     UnknownColumn,
     /// A new column whose name the table already has, e.g. in `add_col`.
     ColumnExists,
+    /// A `sort` column holding cells that don't compare, e.g. numbers and strings.
+    UnsortableColumn,
+    /// A row count or index below zero, e.g. `head(t, -1)`.
+    NegativeArgument,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
     /// A match with no matches through its cases and has no else branch
@@ -136,6 +140,11 @@ impl Display for RuntimeError {
             RuntimeErrorKind::ColumnExists => {
                 format!("Column '{}' already exists", self.token.lexeme())
             }
+            RuntimeErrorKind::NegativeArgument => "Argument must not be negative".to_string(),
+            RuntimeErrorKind::UnsortableColumn => format!(
+                "Column '{}' must hold only numbers or only strings",
+                self.token.lexeme()
+            ),
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
@@ -889,13 +898,7 @@ fn binary(left: Value, operator: &Token, right: Value) -> Result<Value, RuntimeE
         TokenType::Equals => Ok(Value::Bool(is_equal(&left, &right))),
         TokenType::NotEquals => Ok(Value::Bool(!is_equal(&left, &right))),
         TokenType::Less | TokenType::LessEquals | TokenType::More | TokenType::MoreEquals => {
-            // `str`'s order is byte order, which for UTF-8 is code point order.
-            let ordering = match (&left, &right) {
-                (Value::Str(l), Value::Str(r)) => Some(l.cmp(r)),
-                _ => numbers(&left, &right)
-                    .ok_or_else(|| error(RuntimeErrorKind::OperandNotNumber))?
-                    .ordering(),
-            };
+            let ordering = ordering(&left, &right).map_err(error)?;
             Ok(Value::Bool(compare(operator, ordering)))
         }
         _ => {
@@ -982,6 +985,18 @@ impl Numbers {
     }
 }
 
+/// How two values order by the comparison rules: two `Str`s or two numbers.
+/// `Ok(None)` when a `NaN` leaves them unordered.
+pub fn ordering(left: &Value, right: &Value) -> Result<Option<Ordering>, RuntimeErrorKind> {
+    match (left, right) {
+        // `str`'s order is byte order, which for UTF-8 is code point order.
+        (Value::Str(l), Value::Str(r)) => Ok(Some(l.cmp(r))),
+        _ => numbers(left, right)
+            .map(|numbers| numbers.ordering())
+            .ok_or(RuntimeErrorKind::OperandNotNumber),
+    }
+}
+
 /// Pairs up two numbers, or `None` if either isn't one.
 fn numbers(left: &Value, right: &Value) -> Option<Numbers> {
     match (left, right) {
@@ -1023,7 +1038,7 @@ pub fn is_truthy(val: &Value) -> bool {
 /// Whether two values are equal. Numbers compare by value across `Int` and
 /// `Float`, so `1 == 1.0`; any other mix of types is unequal. Lists compare
 /// element by element by this same rule, so `[1] == [1.0]`.
-fn is_equal(left: &Value, right: &Value) -> bool {
+pub fn is_equal(left: &Value, right: &Value) -> bool {
     match (left, right) {
         (Value::List(l), Value::List(r)) => slices_equal(l, r),
         (Value::Table(l), Value::Table(r)) => {

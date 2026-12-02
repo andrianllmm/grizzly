@@ -1,0 +1,2 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+sort(t, salary, asc, desc);   # expect runtime error: Expected at most 3 arguments but got 4.

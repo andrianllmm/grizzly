@@ -1,0 +1,9 @@
+t = table [ name | dept | salary, "Ana" | "eng" | 60000, "Bo" | "ops" | 40000, "Cy" | "eng" | 55000 ];
+print(head(t, 2));            # expect: name | dept | salary
+                              # expect: -----+------+-------
+                              # expect: Ana  | eng  | 60000
+                              # expect: Bo   | ops  | 40000
+print(head(t, 0));            # expect: name | dept | salary
+                              # expect: -----+------+-------
+print(head(t, 10) == t);      # expect: true
+print(t |> head(1) |> length);   # expect: 1
