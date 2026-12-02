@@ -1,0 +1,6 @@
+Token(type=STRING, lexeme="Hi , literal=Hi , line=1)
+Token(type=INTERPOLATE_START, lexeme={, literal=, line=1)
+Token(type=IDENTIFIER, lexeme=name, literal=, line=1)
+Token(type=INTERPOLATE_END, lexeme=}, literal=, line=1)
+Token(type=STRING, lexeme=!", literal=!, line=1)
+Token(type=EOF, lexeme=, literal=, line=2)
