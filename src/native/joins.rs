@@ -1,8 +1,8 @@
-//! Natives that combine tables: `join`.
+//! Natives that combine tables: `join` and `concat`.
 
 use super::{Native, table_argument, wrong_type};
 use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index};
-use crate::params::{Arguments, Param};
+use crate::params::{Arg, Arguments, Param};
 use crate::table::Table;
 use crate::token::{Token, TokenType};
 use crate::value::{Value, is_equal};
@@ -80,6 +80,44 @@ fn join(_: &mut Interpreter, paren: &Token, arguments: &Arguments) -> Result<Val
         ));
     }
     let table = Table::new(names, columns)
+        .map_err(|e| RuntimeError::new(paren, RuntimeErrorKind::InvalidTable(e)))?;
+    Ok(Value::Table(Rc::new(table)))
+}
+
+/// `concat(t...)`: the rows of each table, one after another. Every table
+/// needs the first one's column names, in the same order.
+pub const CONCAT: Native = Native::new("concat", &[Param::values("tables")], concat);
+
+fn concat(
+    _: &mut Interpreter,
+    paren: &Token,
+    arguments: &Arguments,
+) -> Result<Value, RuntimeError> {
+    let mut tables = Vec::new();
+    for arg in arguments.many(0) {
+        match arg {
+            Arg::Value(Value::Table(table)) => tables.push(table),
+            _ => return Err(RuntimeError::new(paren, wrong_type("a table"))),
+        }
+    }
+    let first = tables[0];
+    if tables.iter().any(|table| table.names() != first.names()) {
+        return Err(RuntimeError::new(
+            paren,
+            RuntimeErrorKind::MismatchedColumns,
+        ));
+    }
+    let columns = (0..first.names().len())
+        .map(|c| {
+            Rc::new(
+                tables
+                    .iter()
+                    .flat_map(|table| table.columns()[c].iter().cloned())
+                    .collect(),
+            )
+        })
+        .collect();
+    let table = Table::new(first.names().to_vec(), columns)
         .map_err(|e| RuntimeError::new(paren, RuntimeErrorKind::InvalidTable(e)))?;
     Ok(Value::Table(Rc::new(table)))
 }

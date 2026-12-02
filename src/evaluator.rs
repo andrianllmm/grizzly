@@ -94,6 +94,8 @@ pub enum RuntimeErrorKind {
     NeedsAggregate,
     /// An aggregate inside another's argument, e.g. `sum(count(x))`.
     AggregatesCantNest,
+    /// `concat` of tables whose column names differ.
+    MismatchedColumns,
     /// A file that couldn't be read, e.g. a missing path.
     CantRead(String),
     /// A file that couldn't be written, e.g. a missing folder.
@@ -169,6 +171,7 @@ impl Display for RuntimeError {
                 "Column '{}' must hold only numbers or only strings",
                 self.token.lexeme()
             ),
+            RuntimeErrorKind::MismatchedColumns => "Tables must have the same columns".to_string(),
             RuntimeErrorKind::CantRead(path) => format!("Can't read '{}'", path),
             RuntimeErrorKind::CantWrite(path) => format!("Can't write '{}'", path),
             RuntimeErrorKind::InvalidFile(error) => error.to_string(),

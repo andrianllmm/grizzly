@@ -73,7 +73,7 @@ impl Callable for Native {
 }
 
 /// Every built-in, so each can be bound in the global environment.
-pub static ALL: [&Native; 29] = [
+pub static ALL: [&Native; 30] = [
     &values::PRINT,
     &values::TO_STRING,
     &values::LENGTH,
@@ -97,6 +97,7 @@ pub static ALL: [&Native; 29] = [
     &groups::GROUP_BY,
     &groups::SUMMARIZE,
     &joins::JOIN,
+    &joins::CONCAT,
     &aggregates::SUM,
     &aggregates::MEAN,
     &aggregates::MEDIAN,

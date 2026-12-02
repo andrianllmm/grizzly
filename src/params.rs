@@ -57,6 +57,15 @@ impl Param {
         }
     }
 
+    /// A variadic positional parameter taking at least one value.
+    pub const fn values(name: &'static str) -> Param {
+        Param {
+            name,
+            kind: Kind::Value,
+            shape: Shape::Variadic { min: 1 },
+        }
+    }
+
     /// A variadic positional parameter taking at least one column name.
     pub const fn columns(name: &'static str) -> Param {
         Param {
