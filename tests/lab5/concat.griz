@@ -1,0 +1,11 @@
+a = table [ x | y, 1 | "a", 2 | "b" ];
+b = table [ x | y, 3 | "c" ];
+c = table [ x | y ];
+print(concat(a, b, c));   # expect: x | y
+                          # expect: --+--
+                          # expect: 1 | a
+                          # expect: 2 | b
+                          # expect: 3 | c
+print(concat(a) == a);    # expect: true
+print(length(concat(a, a, a)));   # expect: 6
+print(a |> concat(b) |> length());   # expect: 3
