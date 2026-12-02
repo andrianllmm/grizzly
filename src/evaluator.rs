@@ -94,6 +94,8 @@ pub enum RuntimeErrorKind {
     NeedsAggregate,
     /// An aggregate inside another's argument, e.g. `sum(count(x))`.
     AggregatesCantNest,
+    /// `get` on a table that doesn't have exactly one row.
+    NotOneRow { found: usize },
     /// `concat` of tables whose column names differ.
     MismatchedColumns,
     /// A file that couldn't be read, e.g. a missing path.
@@ -171,6 +173,9 @@ impl Display for RuntimeError {
                 "Column '{}' must hold only numbers or only strings",
                 self.token.lexeme()
             ),
+            RuntimeErrorKind::NotOneRow { found } => {
+                format!("Expected one row but got {}", found)
+            }
             RuntimeErrorKind::MismatchedColumns => "Tables must have the same columns".to_string(),
             RuntimeErrorKind::CantRead(path) => format!("Can't read '{}'", path),
             RuntimeErrorKind::CantWrite(path) => format!("Can't write '{}'", path),

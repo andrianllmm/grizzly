@@ -3,6 +3,7 @@
 //! Each native is one `const` [`Native`] next to the function that runs it,
 //! so its parameters and body stay together. [`ALL`] lists them.
 
+mod access;
 mod aggregates;
 mod columns;
 mod files;
@@ -73,7 +74,7 @@ impl Callable for Native {
 }
 
 /// Every built-in, so each can be bound in the global environment.
-pub static ALL: [&Native; 31] = [
+pub static ALL: [&Native; 34] = [
     &values::PRINT,
     &values::TO_STRING,
     &values::LENGTH,
@@ -92,6 +93,9 @@ pub static ALL: [&Native; 31] = [
     &columns::ADD_COL,
     &columns::UPDATE_COL,
     &columns::RENAME,
+    &access::PULL,
+    &access::FIRST_ROW,
+    &access::GET,
     &files::READ_CSV,
     &files::WRITE_CSV,
     &files::WRITE_JSON,
