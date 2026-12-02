@@ -8,7 +8,7 @@ use crate::native::Native;
 use crate::params::{Arg, Arguments, Kind, Param, RowExpr, Shape, Slot};
 use crate::table::{Table, TableError};
 use crate::token::{Token, TokenType};
-use crate::value::Value;
+use crate::value::{Numbers, Value, is_equal, is_truthy, numbers, ordering};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::fmt::{self, Display, Formatter};
@@ -1050,7 +1050,8 @@ fn binary(left: Value, operator: &Token, right: Value) -> Result<Value, RuntimeE
         // missing quantity. It's falsey, so `filter` drops those rows.
         _ if matches!(left, Value::Null) || matches!(right, Value::Null) => Ok(Value::Null),
         TokenType::Less | TokenType::LessEquals | TokenType::More | TokenType::MoreEquals => {
-            let ordering = ordering(&left, &right).map_err(error)?;
+            let ordering =
+                ordering(&left, &right).map_err(|_| error(RuntimeErrorKind::OperandNotNumber))?;
             Ok(Value::Bool(compare(operator, ordering)))
         }
         _ => {
@@ -1120,46 +1121,6 @@ fn compare(operator: &Token, ordering: Option<Ordering>) -> bool {
     }
 }
 
-/// Both operands of an arithmetic operator, promoted to a common type.
-enum Numbers {
-    Ints(i64, i64),
-    /// At least one operand was a `Float`, so the `Int` one (if any) is promoted.
-    Floats(f64, f64),
-}
-
-impl Numbers {
-    /// How the two compare. Mixed operands compare as floats.
-    fn ordering(&self) -> Option<Ordering> {
-        match self {
-            Numbers::Ints(n, m) => n.partial_cmp(m),
-            Numbers::Floats(n, m) => n.partial_cmp(m),
-        }
-    }
-}
-
-/// How two values order by the comparison rules: two `Str`s or two numbers.
-/// `Ok(None)` when a `NaN` leaves them unordered.
-pub fn ordering(left: &Value, right: &Value) -> Result<Option<Ordering>, RuntimeErrorKind> {
-    match (left, right) {
-        // `str`'s order is byte order, which for UTF-8 is code point order.
-        (Value::Str(l), Value::Str(r)) => Ok(Some(l.cmp(r))),
-        _ => numbers(left, right)
-            .map(|numbers| numbers.ordering())
-            .ok_or(RuntimeErrorKind::OperandNotNumber),
-    }
-}
-
-/// Pairs up two numbers, or `None` if either isn't one.
-fn numbers(left: &Value, right: &Value) -> Option<Numbers> {
-    match (left, right) {
-        (&Value::Int(n), &Value::Int(m)) => Some(Numbers::Ints(n, m)),
-        (&Value::Int(n), &Value::Float(m)) => Some(Numbers::Floats(n as f64, m)),
-        (&Value::Float(n), &Value::Int(m)) => Some(Numbers::Floats(n, m as f64)),
-        (&Value::Float(n), &Value::Float(m)) => Some(Numbers::Floats(n, m)),
-        _ => None,
-    }
-}
-
 /// `n ^ m` for a non-negative `m`, or `None` on overflow.
 fn int_pow(n: i64, m: i64) -> Option<i64> {
     match u32::try_from(m) {
@@ -1171,44 +1132,4 @@ fn int_pow(n: i64, m: i64) -> Option<i64> {
             _ => None,
         },
     }
-}
-
-/// Whether a value counts as true: zero, `null`, `false`, `""`, and `[]` don't.
-pub fn is_truthy(val: &Value) -> bool {
-    match val {
-        Value::Int(n) => *n != 0,
-        Value::Float(f) => *f != 0.0,
-        Value::Null => false,
-        Value::Bool(b) => *b,
-        Value::Str(s) => !s.is_empty(),
-        Value::List(elements) => !elements.is_empty(),
-        Value::Table(table) => !table.is_empty(),
-        Value::Native(_) | Value::Function(_) => true,
-    }
-}
-
-/// Whether two values are equal. Numbers compare by value across `Int` and
-/// `Float`, so `1 == 1.0`; any other mix of types is unequal. Lists compare
-/// element by element by this same rule, so `[1] == [1.0]`.
-pub fn is_equal(left: &Value, right: &Value) -> bool {
-    match (left, right) {
-        (Value::List(l), Value::List(r)) => slices_equal(l, r),
-        (Value::Table(l), Value::Table(r)) => {
-            l.names() == r.names()
-                && l.columns()
-                    .iter()
-                    .zip(r.columns())
-                    .all(|(l, r)| slices_equal(l, r))
-        }
-        _ => match numbers(left, right) {
-            Some(Numbers::Ints(n, m)) => n == m,
-            Some(Numbers::Floats(n, m)) => n == m,
-            None => left == right,
-        },
-    }
-}
-
-/// Equal lengths and pairwise-equal elements.
-fn slices_equal(left: &[Value], right: &[Value]) -> bool {
-    left.len() == right.len() && left.iter().zip(right).all(|(l, r)| is_equal(l, r))
 }

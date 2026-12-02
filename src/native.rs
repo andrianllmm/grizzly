@@ -2,13 +2,11 @@
 
 use crate::aggregate::Aggregate;
 use crate::callable::Callable;
-use crate::evaluator::{
-    Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_equal, is_truthy, ordering,
-};
+use crate::evaluator::{Interpreter, RuntimeError, RuntimeErrorKind, column_index};
 use crate::params::{Arg, Arguments, Param};
 use crate::table::{Table, TableError};
 use crate::token::Token;
-use crate::value::Value;
+use crate::value::{Value, is_equal, is_truthy, ordering};
 use std::cmp::Ordering;
 use std::rc::Rc;
 

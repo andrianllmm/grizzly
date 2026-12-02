@@ -5,8 +5,8 @@
 //! these never see where they came from. `null`s are missing values, so every
 //! aggregate skips them.
 
-use crate::evaluator::{RuntimeErrorKind, ordering};
-use crate::value::Value;
+use crate::evaluator::RuntimeErrorKind;
+use crate::value::{Value, ordering};
 use std::cmp::Ordering;
 
 /// Which aggregate to apply.
