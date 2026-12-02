@@ -458,7 +458,7 @@ Planned for Lab 5, not built yet: string interpolation.
 
 ### Tables
 
-`filter`, `sort`, `distinct`, `head`, `tail`, `slice`, `select`, `drop`, `add_col`, `update_col`, `group_by`, `summarize`, the aggregates, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
+`filter`, `sort`, `distinct`, `head`, `tail`, `slice`, `select`, `drop`, `add_col`, `update_col`, `group_by`, `summarize`, `join`, `concat`, `rename`, the aggregates, and `fill_null` are built; the other verbs are planned. The call machinery they need (parameter kinds, row context, column names, named arguments) is built. Table verbs can't use plain call evaluation: in `filter(t, salary > 50000)`, `salary` is a column, not a variable, and the condition must run once per row.
 
 #### Parameter kinds
 
