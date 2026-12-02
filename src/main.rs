@@ -88,7 +88,13 @@ fn run_file(path: &str, stage: Option<Stage>) {
         }
     };
 
-    match pipeline::run(&mut Interpreter::new(), &source, stage) {
+    // Relative paths in the script resolve against its own folder.
+    let mut interpreter = Interpreter::new();
+    if let Some(dir) = std::path::Path::new(path).parent() {
+        interpreter.set_base_dir(dir.to_path_buf());
+    }
+
+    match pipeline::run(&mut interpreter, &source, stage) {
         Ok(()) => exit(0),
         Err(Failure::Static) => exit(EX_DATAERR),
         Err(Failure::Runtime) => exit(EX_SOFTWARE),

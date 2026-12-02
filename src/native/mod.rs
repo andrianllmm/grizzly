@@ -5,6 +5,7 @@
 
 mod aggregates;
 mod columns;
+mod files;
 mod groups;
 mod rows;
 mod values;
@@ -71,7 +72,7 @@ impl Callable for Native {
 }
 
 /// Every built-in, so each can be bound in the global environment.
-pub static ALL: [&Native; 25] = [
+pub static ALL: [&Native; 28] = [
     &values::PRINT,
     &values::TO_STRING,
     &values::LENGTH,
@@ -89,6 +90,9 @@ pub static ALL: [&Native; 25] = [
     &columns::DROP,
     &columns::ADD_COL,
     &columns::UPDATE_COL,
+    &files::READ_CSV,
+    &files::WRITE_CSV,
+    &files::WRITE_JSON,
     &groups::GROUP_BY,
     &groups::SUMMARIZE,
     &aggregates::SUM,
