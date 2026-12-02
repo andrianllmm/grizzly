@@ -10,6 +10,7 @@ use crate::table::{Table, TableError};
 use crate::token::{Token, TokenType};
 use crate::value::Value;
 use std::cell::RefCell;
+use std::cmp::Ordering;
 use std::fmt::{self, Display, Formatter};
 use std::io::{self, Write};
 use std::rc::Rc;
@@ -887,16 +888,20 @@ fn binary(left: Value, operator: &Token, right: Value) -> Result<Value, RuntimeE
         TokenType::And | TokenType::Or => Ok(Value::Bool(is_truthy(&right))),
         TokenType::Equals => Ok(Value::Bool(is_equal(&left, &right))),
         TokenType::NotEquals => Ok(Value::Bool(!is_equal(&left, &right))),
+        TokenType::Less | TokenType::LessEquals | TokenType::More | TokenType::MoreEquals => {
+            // `str`'s order is byte order, which for UTF-8 is code point order.
+            let ordering = match (&left, &right) {
+                (Value::Str(l), Value::Str(r)) => Some(l.cmp(r)),
+                _ => numbers(&left, &right)
+                    .ok_or_else(|| error(RuntimeErrorKind::OperandNotNumber))?
+                    .ordering(),
+            };
+            Ok(Value::Bool(compare(operator, ordering)))
+        }
         _ => {
             let numbers =
                 numbers(&left, &right).ok_or_else(|| error(RuntimeErrorKind::OperandNotNumber))?;
-            match operator.token_type() {
-                TokenType::Less
-                | TokenType::LessEquals
-                | TokenType::More
-                | TokenType::MoreEquals => Ok(Value::Bool(compare(operator, numbers))),
-                _ => arithmetic(operator, numbers).map_err(error),
-            }
+            arithmetic(operator, numbers).map_err(error)
         }
     }
 }
@@ -944,12 +949,9 @@ fn float_arithmetic(operator: &Token, n: f64, m: f64) -> f64 {
     }
 }
 
-/// Orders two numbers. Mixed operands compare as floats.
-fn compare(operator: &Token, numbers: Numbers) -> bool {
-    let ordering = match numbers {
-        Numbers::Ints(n, m) => n.partial_cmp(&m),
-        Numbers::Floats(n, m) => n.partial_cmp(&m),
-    };
+/// Applies a comparison operator to an ordering, `None` when the operands
+/// have none.
+fn compare(operator: &Token, ordering: Option<Ordering>) -> bool {
     let Some(ordering) = ordering else {
         // A NaN has no ordering, so every comparison with it is false.
         return false;
@@ -968,6 +970,16 @@ enum Numbers {
     Ints(i64, i64),
     /// At least one operand was a `Float`, so the `Int` one (if any) is promoted.
     Floats(f64, f64),
+}
+
+impl Numbers {
+    /// How the two compare. Mixed operands compare as floats.
+    fn ordering(&self) -> Option<Ordering> {
+        match self {
+            Numbers::Ints(n, m) => n.partial_cmp(m),
+            Numbers::Floats(n, m) => n.partial_cmp(m),
+        }
+    }
 }
 
 /// Pairs up two numbers, or `None` if either isn't one.

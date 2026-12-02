@@ -383,7 +383,8 @@ Operands are evaluated left to right, and both are evaluated before the operator
 
 #### Comparison: `< <= > >=`
 
-- Operands: `Int` and `Float`, mixed included. Strings don't compare, so `"a" < "b"` is a runtime error
+- Operands: two numbers (`Int` and `Float`, mixed included) or two `Str`s. A `Str` with a number, e.g. `"a" < 1`, is a runtime error
+- Strings compare lexicographically by Unicode code point, so `"ab" < "abc"` and `"Z" < "a"`
 - Returns a `Bool`. Any comparison with `NaN` is `false`
 
 #### Equality: `== !=`
@@ -543,7 +544,7 @@ No native changes its arguments; each verb returns a new table. In the signature
 | `tail`     | `tail(t, n)`                | Last `n` rows                                              |
 | `slice`    | `slice(t, from, to)`        | Rows `from` up to but not including `to`, counting from 0  |
 
-A negative count or index is a runtime error (exit 70). `slice` clamps both ends to the row count. `sort` orders by the comparison rules and puts `null` cells last in either direction; a column mixing numbers and strings is a runtime error (exit 70). Comparing strings depends on #309.
+A negative count or index is a runtime error (exit 70). `slice` clamps both ends to the row count. `sort` orders by the comparison rules and puts `null` cells last in either direction; a column mixing numbers and strings is a runtime error (exit 70).
 
 **Columns**
 

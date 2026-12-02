@@ -1,0 +1,11 @@
+"a" < "b";          # expect: true
+"b" < "a";          # expect: false
+"abc" <= "abc";     # expect: true
+"abc" < "abc";      # expect: false
+"abc" >= "abc";     # expect: true
+"abc" > "abd";      # expect: false
+"ab" < "abc";       # expect: true
+"" < "a";           # expect: true
+"Z" < "a";          # expect: true
+"apple" > "Apple";  # expect: true
+"é" > "z";          # expect: true
