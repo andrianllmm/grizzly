@@ -4,7 +4,7 @@ use crate::ast::{Argument, Expr, Parameter, Stmt};
 use crate::callable::Callable;
 use crate::environment::Environment;
 use crate::function::Function;
-use crate::native::Native;
+use crate::native::{ALL, Native};
 use crate::params::{Arg, Arguments, Kind, Param, RowExpr, Shape, Slot};
 use crate::table::{Table, TableError};
 use crate::token::{Token, TokenType};
@@ -214,8 +214,8 @@ impl Interpreter {
     /// Like `new`, but writing to `out` and `err`, so a caller can capture output.
     pub fn with_output(out: Box<dyn Write>, err: Box<dyn Write>) -> Self {
         let mut globals = Environment::new();
-        for native in Native::ALL {
-            globals.set(native.name(), Value::Native(native));
+        for native in ALL {
+            globals.set(native.name, Value::Native(native));
         }
         Interpreter {
             environment: Rc::new(RefCell::new(globals)),
@@ -478,7 +478,7 @@ impl Interpreter {
         let (callable, arguments): (&dyn Callable, Arguments) = match &callee {
             Value::Native(native) => {
                 let params = self.native_params(native, paren, &arguments)?;
-                (native, self.bind(params, paren, arguments)?)
+                (*native, self.bind(params, paren, arguments)?)
             }
             Value::Function(function) => (
                 function.as_ref(),
@@ -523,15 +523,15 @@ impl Interpreter {
         paren: &Token,
         arguments: &[Pending],
     ) -> Result<&'static [Param], RuntimeError> {
-        if native.aggregate().is_none() {
-            return Ok(native.params());
-        }
+        let Some(group_params) = native.group_params else {
+            return Ok(native.params);
+        };
         // A piped value is already evaluated, so it can only be a list.
         let piped = matches!(arguments.first(), Some(Pending::Piped(_)));
         match self.context {
-            Context::Plain => Ok(native.params()),
-            Context::Group(_) if piped => Ok(native.params()),
-            Context::Group(_) => Ok(Native::GROUP_AGGREGATE_PARAMS),
+            Context::Plain => Ok(native.params),
+            Context::Group(_) if piped => Ok(native.params),
+            Context::Group(_) => Ok(group_params),
             Context::Aggregate => Err(RuntimeError::new(
                 paren,
                 RuntimeErrorKind::AggregatesCantNest,

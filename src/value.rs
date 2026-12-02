@@ -18,7 +18,7 @@ pub enum Value {
     Bool(bool),
     Null,
     /// A built-in function, e.g. `print`.
-    Native(Native),
+    Native(&'static Native),
     /// A lambda, shared so copies of the value are the same function.
     Function(Rc<Function>),
     /// Lists are immutable, so copies share one `Vec` instead of cloning it.
@@ -50,7 +50,7 @@ impl fmt::Display for Value {
             Value::Str(s) => write!(f, "{}", s),
             Value::Bool(b) => write!(f, "{}", b),
             Value::Null => write!(f, "null"),
-            Value::Native(native) => write!(f, "<native fn {}>", native.name()),
+            Value::Native(native) => write!(f, "<native fn {}>", native.name),
             Value::Function(_) => write!(f, "<fn>"),
             // Elements print by these same rules, so `["a", 1.0]` prints `[a, 1.0]`.
             Value::List(elements) => {
