@@ -568,7 +568,7 @@ Counts and indices are `Int`s; a negative one is `Argument must not be negative`
 | `select`     | `select(t, col...)`              | Those columns, in the order given         |
 | `drop`       | `drop(t, col...)`                | Every other column, in table order        |
 | `add_col`    | `add_col(t, name: expr, ...)`    | New columns at the end; each must be new  |
-| `update_col` | `update_col(t, name: expr, ...)` | Replaces values in place; each must exist |
+| `update_col` | `update_col(t, name: expr, ...)` | Replaces column values; each must exist   |
 | `rename`     | `rename(t, old: new, ...)`       | Columns keep their position               |
 
 `add_col` and `update_col` apply their pairs in the order written, so a later expression sees the columns made before it: `add_col(t, bonus: salary * 0.1, total: salary + bonus)`.
@@ -626,6 +626,8 @@ earns_over = (t, amount) -> filter(t, salary > amount);
 | `append`    | 2, `List` and any            | `List`  | A new list with the value at the end; the original is unchanged               |
 
 A wrong argument type is `Argument must be` followed by what the native takes, e.g. `length(1)` is `Argument must be a string, list, or table`, and `append(1, 2)` is `Argument must be a list`. Both errors are runtime errors (exit 70).
+
+Natives never modify their arguments. Lists and tables are never changed in place, so after `ys = xs;`, `append(xs, 1)` leaves both `xs` and `ys` as they were. The only effects are I/O: `print`, `read_csv`, `write_csv`, and `write_json`.
 
 Output: in file mode, only `print` writes to stdout, and expression statements discard their values. The REPL also prints the value of each bare expression, except a call that returns `null`, so `print(5);` prints `5` once instead of `5` then `null`. `--eval` follows the same rule.
 
@@ -832,7 +834,7 @@ first_salary = get(first, salary);
 ### Nulls
 
 ```griz
-employees |= update_col(quantity: fill_null(quantity, 0));
+employees = update_col(employees, quantity: fill_null(quantity, 0));
 ```
 
 ### String interpolation
@@ -948,6 +950,8 @@ The language design is grounded in tabular data transformation. Each decision ex
 ## Known limitations
 
 - **Functions that capture their own binding are never freed.** A function holds its environment through an `Rc`, so `f = x -> x;` stores `f` in the same environment `f` captured, and neither reference count reaches zero. That memory lives until the process exits, which is harmless for a script or a REPL session, but a long-running program creating many such functions would grow.
+
+- **`append` copies the list.** Natives never modify their arguments, so building a list with `append` in a loop is O(n²).
 
 - **No vectorized or columnar execution.** Table verbs (`filter`, `add_col`, `summarize`, `sort`, ...) are implemented as tree-walking interpretation that re-evaluates the row expression once per row, rather than compiling to a columnar, batched execution plan. This is a scope simplification since it will not scale to real-sized datasets.
 - **Quadratic `distinct`.** Values don't hash, so `distinct` checks each row against the rows it has kept, which is O(n²) rather than pandas' hash-based O(n). Hashing would need equality to be transitive, which it isn't across `Int` and `Float` past 2⁵³ (`9007199254740992 == 9007199254740992.0` and `9007199254740993 == 9007199254740992.0`, but the two `Int`s differ), and a key for `NaN`, which never equals itself.
