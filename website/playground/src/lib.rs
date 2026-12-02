@@ -5,6 +5,8 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../src/aggregate.rs"]
+mod aggregate;
 #[path = "../../../src/ast.rs"]
 mod ast;
 #[path = "../../../src/ast_printer.rs"]
