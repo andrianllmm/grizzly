@@ -1,0 +1,5 @@
+null < 1;        # expect: null
+5 > null;        # expect: null
+null <= null;    # expect: null
+"a" >= null;     # expect: null
+not (null > 5);  # expect: true

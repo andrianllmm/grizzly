@@ -1,0 +1,6 @@
+orders = table [ id | quantity | unit_price, 1 | 3 | 2.0, 2 | null | 5.0, 3 | 4 | null ];
+print(add_col(orders, revenue: quantity * unit_price) |> select(id, revenue));   # expect: id | revenue
+                                                                                # expect: ---+--------
+                                                                                # expect: 1  | 6.0
+                                                                                # expect: 2  | null
+                                                                                # expect: 3  | null
