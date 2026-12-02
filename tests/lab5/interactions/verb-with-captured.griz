@@ -1,0 +1,8 @@
+# A table verb's predicate reads a binding captured by a closure.
+t = table [ name | salary, "Ana" | 60000, "Bo" | 40000, "Cy" | 55000 ];
+above = min -> (tbl -> filter(tbl, salary > min) |> select(name));
+high = above(50000);
+print(t |> high);               # expect: name
+                                # expect: ----
+                                # expect: Ana
+                                # expect: Cy

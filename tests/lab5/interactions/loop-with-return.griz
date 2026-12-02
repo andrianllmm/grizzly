@@ -1,0 +1,11 @@
+# `return` inside a loop inside a conditional leaves the function.
+find = (xs, target) -> {
+    i = 0;
+    for x in xs {
+        if x == target { return i; }
+        i += 1;
+    }
+    return -1;
+};
+print(find([4, 8, 15, 16], 15));   # expect: 2
+print(find([4, 8], 99));           # expect: -1

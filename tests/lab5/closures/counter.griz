@@ -1,0 +1,15 @@
+# The count lives in the factory's scope, not in a parameter.
+make_counter = () -> {
+    n = 0;
+    return () -> {
+        n += 1;
+        return n;
+    };
+};
+a = make_counter();
+b = make_counter();
+print(a());                     # expect: 1
+print(a());                     # expect: 2
+print(b());                     # expect: 1
+print(a());                     # expect: 3
+print(b());                     # expect: 2

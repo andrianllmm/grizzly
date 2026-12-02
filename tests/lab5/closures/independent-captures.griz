@@ -1,0 +1,7 @@
+# Each call to the factory captures its own `n`.
+make_adder = n -> (x -> x + n);
+add2 = make_adder(2);
+add10 = make_adder(10);
+print(add2(1));                 # expect: 3
+print(add10(1));                # expect: 11
+print(add2(1));                 # expect: 3

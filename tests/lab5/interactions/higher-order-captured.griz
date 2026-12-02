@@ -1,0 +1,14 @@
+# Functions passed around keep the bindings they captured.
+map = (xs, f) -> {
+    out = [];
+    for x in xs { out = append(out, f(x)); }
+    return out;
+};
+make_scaler = k -> (x -> x * k);
+print(map([1, 2, 3], make_scaler(10)));    # expect: [10, 20, 30]
+
+compose = (f, g) -> (x -> f(g(x)));
+inc = x -> x + 1;
+print(compose(make_scaler(2), inc)(4));    # expect: 10
+inc_then_triple = compose(make_scaler(3), inc);
+print(4 |> inc_then_triple);               # expect: 15
