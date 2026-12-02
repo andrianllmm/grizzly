@@ -1,0 +1,1 @@
+get(table [ a, 1, 2 ], a);   # expect runtime error: Expected one row but got 2

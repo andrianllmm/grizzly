@@ -1,0 +1,1 @@
+pull(table [ a, 1 ], "a");   # expect runtime error: Expected a column name
