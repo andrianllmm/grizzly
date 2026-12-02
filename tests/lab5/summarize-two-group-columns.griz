@@ -1,0 +1,7 @@
+t = table [ name | dept | level | salary, "Ana" | "eng" | "sr" | 60000, "Bo" | "ops" | "jr" | 40000, "Cy" | "eng" | "jr" | 50000, "Di" | "eng" | "sr" | 70000 ];
+print(t |> group_by(dept, level) |> summarize(top: max(salary)));
+# expect: dept | level | top
+# expect: -----+-------+------
+# expect: eng  | sr    | 70000
+# expect: ops  | jr    | 40000
+# expect: eng  | jr    | 50000

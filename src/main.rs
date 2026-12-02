@@ -9,6 +9,7 @@ use crate::pipeline::Failure;
 use crate::stage::Stage;
 use std::process::exit;
 
+mod aggregate;
 mod ast;
 mod ast_printer;
 mod callable;

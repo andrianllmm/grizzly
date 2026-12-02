@@ -1,5 +1,6 @@
 //! Functions built into the interpreter rather than written in Grizzly.
 
+use crate::aggregate::Aggregate;
 use crate::callable::Callable;
 use crate::evaluator::{
     Interpreter, RuntimeError, RuntimeErrorKind, column_index, is_equal, is_truthy, ordering,
@@ -48,11 +49,27 @@ pub enum Native {
     Slice,
     /// `distinct(t, col...)`: the first row of each combination of `col`s.
     Distinct,
+    /// `group_by(t, col...)`: `t` with those columns marked for `summarize`.
+    GroupBy,
+    /// `sum(values)`: the total of the numbers.
+    Sum,
+    /// `mean(values)`: the average of the numbers, as a `Float`.
+    Mean,
+    /// `median(values)`: the middle number.
+    Median,
+    /// `min(values)`: the smallest value, by the comparison rules.
+    Min,
+    /// `max(values)`: the largest value, by the comparison rules.
+    Max,
+    /// `count(values)`: how many values there are.
+    Count,
+    /// `summarize(t, name: agg, ...)`: one row per group of `t`.
+    Summarize,
 }
 
 impl Native {
     /// Every built-in, so each can be bound in the global environment.
-    pub const ALL: [Native; 17] = [
+    pub const ALL: [Native; 25] = [
         Native::Print,
         Native::ToString,
         Native::Length,
@@ -70,7 +87,19 @@ impl Native {
         Native::Tail,
         Native::Slice,
         Native::Distinct,
+        Native::GroupBy,
+        Native::Sum,
+        Native::Mean,
+        Native::Median,
+        Native::Min,
+        Native::Max,
+        Native::Count,
+        Native::Summarize,
     ];
+
+    /// An aggregate's parameters inside a `summarize` argument, where it runs
+    /// its argument once per row of the group instead of taking a list.
+    pub const GROUP_AGGREGATE_PARAMS: &'static [Param] = &[Param::row("values")];
 
     pub fn name(&self) -> &'static str {
         match self {
@@ -91,6 +120,27 @@ impl Native {
             Native::Tail => "tail",
             Native::Slice => "slice",
             Native::Distinct => "distinct",
+            Native::GroupBy => "group_by",
+            Native::Sum => "sum",
+            Native::Mean => "mean",
+            Native::Median => "median",
+            Native::Min => "min",
+            Native::Max => "max",
+            Native::Count => "count",
+            Native::Summarize => "summarize",
+        }
+    }
+
+    /// The aggregate this native applies, or `None` if it isn't one.
+    pub fn aggregate(&self) -> Option<Aggregate> {
+        match self {
+            Native::Sum => Some(Aggregate::Sum),
+            Native::Mean => Some(Aggregate::Mean),
+            Native::Median => Some(Aggregate::Median),
+            Native::Min => Some(Aggregate::Min),
+            Native::Max => Some(Aggregate::Max),
+            Native::Count => Some(Aggregate::Count),
+            _ => None,
         }
     }
 
@@ -117,13 +167,21 @@ impl Native {
             Native::Head | Native::Tail => COUNT,
             Native::Slice => SLICE,
             Native::Append => APPEND,
-            Native::AddCol | Native::UpdateCol => NAMED_ROWS,
+            Native::AddCol | Native::UpdateCol | Native::Summarize => NAMED_ROWS,
             Native::FillNull => FILL_NULL,
             Native::Filter => FILTER,
-            Native::Select | Native::Drop => COLUMNS,
-            Native::Print | Native::ToString | Native::Length | Native::ToInt | Native::ToFloat => {
-                VALUE
-            }
+            Native::Select | Native::Drop | Native::GroupBy => COLUMNS,
+            Native::Print
+            | Native::ToString
+            | Native::Length
+            | Native::ToInt
+            | Native::ToFloat
+            | Native::Sum
+            | Native::Mean
+            | Native::Median
+            | Native::Min
+            | Native::Max
+            | Native::Count => VALUE,
         }
     }
 }
@@ -137,6 +195,16 @@ impl Callable for Native {
         arguments: Arguments,
     ) -> Result<Value, RuntimeError> {
         let error = |kind| RuntimeError::new(paren, kind);
+        // Before `argument`, since in a group an aggregate's argument is a
+        // row expression, not a value.
+        if let Some(aggregate) = self.aggregate() {
+            let values = match arguments.one(0) {
+                Some(Arg::Row(row)) => interpreter.eval_aggregate(row)?,
+                Some(Arg::Value(Value::List(values))) => values.to_vec(),
+                _ => return Err(error(wrong_type("a list"))),
+            };
+            return aggregate.apply(&values).map_err(error);
+        }
         let argument = arguments.value(0);
         match self {
             Native::Print => {
@@ -311,27 +379,107 @@ impl Callable for Native {
                 };
                 // No columns means the whole row is the combination.
                 let names = arguments.many(1);
-                let keys: Vec<&[Value]> = if names.is_empty() {
-                    table.columns().iter().map(|c| c.as_slice()).collect()
+                let keys: Vec<usize> = if names.is_empty() {
+                    (0..table.names().len()).collect()
                 } else {
                     column_names(names)
-                        .map(|name| Ok(table.columns()[column_index(table, name)?].as_slice()))
-                        .collect::<Result<_, RuntimeError>>()?
+                        .map(|name| column_index(table, name))
+                        .collect::<Result<_, _>>()?
                 };
-                // By the equality rules, so `1` and `1.0` are one combination.
-                // Values don't hash, so each row is checked against the kept
-                // ones: quadratic, fine at this scale.
-                let same = |a: usize, b: usize| keys.iter().all(|c| is_equal(&c[a], &c[b]));
-                let mut kept: Vec<usize> = Vec::new();
-                for row in 0..table.len() {
-                    if !kept.iter().any(|&earlier| same(earlier, row)) {
-                        kept.push(row);
+                let first_rows: Vec<usize> = group_rows(table, &keys)
+                    .iter()
+                    .map(|rows| rows[0])
+                    .collect();
+                Ok(Value::Table(Rc::new(table.rows(&first_rows))))
+            }
+            Native::GroupBy => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let mut keys = Vec::new();
+                for name in column_names(arguments.many(1)) {
+                    let index = column_index(table, name)?;
+                    // Naming a column twice marks it once.
+                    if !keys.contains(&index) {
+                        keys.push(index);
                     }
                 }
-                Ok(Value::Table(Rc::new(table.rows(&kept))))
+                Ok(Value::Table(Rc::new(table.grouped(keys))))
+            }
+            Native::Sum
+            | Native::Mean
+            | Native::Median
+            | Native::Min
+            | Native::Max
+            | Native::Count => unreachable!("aggregates return above"),
+            Native::Summarize => {
+                let Value::Table(table) = argument else {
+                    return Err(error(wrong_type("a table")));
+                };
+                let keys = table.group_columns();
+                // An ungrouped table is one group, even with no rows, so it
+                // summarizes to one row.
+                let groups = if keys.is_empty() {
+                    vec![(0..table.len()).collect()]
+                } else {
+                    group_rows(table, keys)
+                };
+                let groups: Vec<Rc<Table>> = groups
+                    .iter()
+                    .map(|rows| Rc::new(table.rows(rows).grouped(keys.to_vec())))
+                    .collect();
+
+                // The group columns first, one cell per group.
+                let mut names: Vec<String> =
+                    keys.iter().map(|&k| table.names()[k].clone()).collect();
+                let mut columns: Vec<Rc<Vec<Value>>> = keys
+                    .iter()
+                    .map(|&k| Rc::new(groups.iter().map(|g| g.columns()[k][0].clone()).collect()))
+                    .collect();
+                // Then each named column, in the order written.
+                for (name, arg) in arguments.pairs(1) {
+                    let Arg::Row(row) = arg else {
+                        unreachable!("a named row parameter takes row expressions")
+                    };
+                    if names.iter().any(|n| n == name.lexeme()) {
+                        return Err(RuntimeError::new(name, RuntimeErrorKind::ColumnExists));
+                    }
+                    let column = groups
+                        .iter()
+                        .map(|group| interpreter.eval_group(row, Rc::clone(group)))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    names.push(name.lexeme().to_string());
+                    columns.push(Rc::new(column));
+                }
+                // `Table::new` rejects a non-scalar result, e.g. `x: [1]`.
+                Table::new(names, columns)
+                    .map(|table| Value::Table(Rc::new(table)))
+                    .map_err(|e| error(RuntimeErrorKind::InvalidTable(e)))
             }
         }
     }
+}
+
+/// The rows of `table` grouped by their cells in the `keys` columns, groups
+/// in order of their first row and rows in table order.
+///
+/// By the equality rules, so `1` and `1.0` share a group, as do `null`s.
+/// Values don't hash, so each row is checked against each group so far:
+/// quadratic, fine at this scale.
+fn group_rows(table: &Table, keys: &[usize]) -> Vec<Vec<usize>> {
+    let columns = table.columns();
+    let same = |a: usize, b: usize| {
+        keys.iter()
+            .all(|&k| is_equal(&columns[k][a], &columns[k][b]))
+    };
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for row in 0..table.len() {
+        match groups.iter_mut().find(|group| same(group[0], row)) {
+            Some(group) => group.push(row),
+            None => groups.push(vec![row]),
+        }
+    }
+    groups
 }
 
 /// A row count or index argument, clamped to `len`.

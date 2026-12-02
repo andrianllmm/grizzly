@@ -84,6 +84,14 @@ pub enum RuntimeErrorKind {
     UnsortableColumn,
     /// A row count or index below zero, e.g. `head(t, -1)`.
     NegativeArgument,
+    /// `sum`, `mean`, or `median` of a value that isn't a number.
+    NotNumbers,
+    /// `min` or `max` of values that don't compare, e.g. numbers and strings.
+    NotOrderable,
+    /// A non-group column outside an aggregate in `summarize`, e.g. `x: salary`.
+    NeedsAggregate,
+    /// An aggregate inside another's argument, e.g. `sum(count(x))`.
+    AggregatesCantNest,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
     /// A match with no matches through its cases and has no else branch
@@ -141,6 +149,14 @@ impl Display for RuntimeError {
                 format!("Column '{}' already exists", self.token.lexeme())
             }
             RuntimeErrorKind::NegativeArgument => "Argument must not be negative".to_string(),
+            RuntimeErrorKind::NotNumbers => "Values must be numbers".to_string(),
+            RuntimeErrorKind::NeedsAggregate => {
+                format!("Column '{}' needs an aggregate", self.token.lexeme())
+            }
+            RuntimeErrorKind::AggregatesCantNest => "Aggregates can't nest".to_string(),
+            RuntimeErrorKind::NotOrderable => {
+                "Values must be only numbers or only strings".to_string()
+            }
             RuntimeErrorKind::UnsortableColumn => format!(
                 "Column '{}' must hold only numbers or only strings",
                 self.token.lexeme()
@@ -168,6 +184,24 @@ pub struct Interpreter {
     err: Box<dyn Write>,
     /// Calls currently active.
     call_depth: usize,
+    /// Where the current expression runs, which decides what an aggregate
+    /// takes.
+    context: Context,
+}
+
+/// Where an expression runs. Only the aggregates care: inside a `summarize`
+/// argument they run their argument over the group's rows, and anywhere else
+/// they take a `List`. See README Group context.
+#[derive(Clone)]
+enum Context {
+    /// Anywhere but the two below, including a lambda's body and another
+    /// verb's row expression, even inside `summarize`.
+    Plain,
+    /// A `summarize` argument, run once for this group: its rows, with the
+    /// group columns marked.
+    Group(Rc<Table>),
+    /// An aggregate's argument, run once per row of the group.
+    Aggregate,
 }
 
 impl Interpreter {
@@ -188,6 +222,7 @@ impl Interpreter {
             out,
             err,
             call_depth: 0,
+            context: Context::Plain,
         }
     }
 
@@ -265,6 +300,18 @@ impl Interpreter {
         }
     }
 
+    /// Whether `name` is a non-group column of the `summarize` group being
+    /// run, which only an aggregate may use. Checked before outer names,
+    /// since columns shadow them.
+    fn names_ungrouped_column(&self, name: &str) -> bool {
+        match &self.context {
+            Context::Group(group) => group
+                .index_of(name)
+                .is_some_and(|index| !group.group_columns().contains(&index)),
+            _ => false,
+        }
+    }
+
     /// Runs `statements` in `environment`.
     pub fn execute_block(
         &mut self,
@@ -320,6 +367,66 @@ impl Interpreter {
         &mut self,
         row: &RowExpr,
         table: &Table,
+        each: impl FnMut(usize, Value) -> Result<(), RuntimeError>,
+    ) -> Result<(), RuntimeError> {
+        self.with_context(Context::Plain, |interpreter| {
+            interpreter.each_row(row, table, each)
+        })
+    }
+
+    /// Runs a `summarize` argument once for `group`, with its group columns
+    /// bound to the group's cells, and returns the result.
+    ///
+    /// Other columns are left unbound: they differ row by row, so only an
+    /// aggregate may use them, and naming one outside an aggregate is
+    /// `Column 'x' needs an aggregate`.
+    pub fn eval_group(&mut self, row: &RowExpr, group: Rc<Table>) -> Result<Value, RuntimeError> {
+        let mut environment = Environment::with_enclosing(Rc::clone(&row.environment));
+        for &key in group.group_columns() {
+            // Every row of the group holds the same cell here.
+            environment.define(&group.names()[key], group.columns()[key][0].clone());
+        }
+        self.with_context(Context::Group(group), |interpreter| {
+            interpreter.with_environment(Rc::new(RefCell::new(environment)), |interpreter| {
+                interpreter.evaluate(&row.expr)
+            })
+        })
+    }
+
+    /// Runs an aggregate's argument once per row of the current group, and
+    /// returns the values in row order.
+    pub fn eval_aggregate(&mut self, row: &RowExpr) -> Result<Vec<Value>, RuntimeError> {
+        let Context::Group(group) = self.context.clone() else {
+            unreachable!("the call path gives an aggregate a row only in a group")
+        };
+        let mut values = Vec::with_capacity(group.len());
+        self.with_context(Context::Aggregate, |interpreter| {
+            interpreter.each_row(row, &group, |_, value| {
+                values.push(value);
+                Ok(())
+            })
+        })?;
+        Ok(values)
+    }
+
+    /// Runs `body` in `context`, then restores the previous one, even on a
+    /// runtime error, like `with_environment`.
+    fn with_context<T>(
+        &mut self,
+        context: Context,
+        body: impl FnOnce(&mut Self) -> Result<T, RuntimeError>,
+    ) -> Result<T, RuntimeError> {
+        let previous = std::mem::replace(&mut self.context, context);
+        let result = body(self);
+        self.context = previous;
+        result
+    }
+
+    /// `eval_rows` in whatever context the caller set.
+    fn each_row(
+        &mut self,
+        row: &RowExpr,
+        table: &Table,
         mut each: impl FnMut(usize, Value) -> Result<(), RuntimeError>,
     ) -> Result<(), RuntimeError> {
         let names = row.expr.names();
@@ -369,7 +476,10 @@ impl Interpreter {
         arguments: Vec<Pending>,
     ) -> Result<Value, RuntimeError> {
         let (callable, arguments): (&dyn Callable, Arguments) = match &callee {
-            Value::Native(native) => (native, self.bind(native.params(), paren, arguments)?),
+            Value::Native(native) => {
+                let params = self.native_params(native, paren, &arguments)?;
+                (native, self.bind(params, paren, arguments)?)
+            }
             Value::Function(function) => (
                 function.as_ref(),
                 self.bind_function(&function.lambda.params, paren, arguments)?,
@@ -385,7 +495,15 @@ impl Interpreter {
         }
         // Restored on success and error alike, so the REPL keeps working.
         self.call_depth += 1;
-        let result = callable.call(self, paren, arguments);
+        // A lambda's body is never in group context, even when `summarize`
+        // calls it, so an aggregate there takes a list.
+        let context = match callee {
+            Value::Function(_) => Context::Plain,
+            _ => self.context.clone(),
+        };
+        let result = self.with_context(context, |interpreter| {
+            callable.call(interpreter, paren, arguments)
+        });
         self.call_depth -= 1;
 
         match result {
@@ -394,6 +512,30 @@ impl Interpreter {
                 ..
             }) => Ok(value),
             other => other,
+        }
+    }
+
+    /// A native's parameters at this call. An aggregate takes a row
+    /// expression in a `summarize` argument and a `List` anywhere else.
+    fn native_params(
+        &self,
+        native: &Native,
+        paren: &Token,
+        arguments: &[Pending],
+    ) -> Result<&'static [Param], RuntimeError> {
+        if native.aggregate().is_none() {
+            return Ok(native.params());
+        }
+        // A piped value is already evaluated, so it can only be a list.
+        let piped = matches!(arguments.first(), Some(Pending::Piped(_)));
+        match self.context {
+            Context::Plain => Ok(native.params()),
+            Context::Group(_) if piped => Ok(native.params()),
+            Context::Group(_) => Ok(Native::GROUP_AGGREGATE_PARAMS),
+            Context::Aggregate => Err(RuntimeError::new(
+                paren,
+                RuntimeErrorKind::AggregatesCantNest,
+            )),
         }
     }
 
@@ -640,11 +782,15 @@ impl Interpreter {
         match expr {
             Expr::Literal { value, .. } => Ok(value.clone().into()),
             Expr::Grouping { expression } => self.evaluate(expression),
-            Expr::Variable { name } => self
-                .environment
-                .borrow()
-                .get(name.lexeme())
-                .ok_or_else(|| RuntimeError::new(name, RuntimeErrorKind::UndefinedVariable)),
+            Expr::Variable { name } => {
+                if self.names_ungrouped_column(name.lexeme()) {
+                    return Err(RuntimeError::new(name, RuntimeErrorKind::NeedsAggregate));
+                }
+                self.environment
+                    .borrow()
+                    .get(name.lexeme())
+                    .ok_or_else(|| RuntimeError::new(name, RuntimeErrorKind::UndefinedVariable))
+            }
             Expr::Call {
                 callee,
                 paren,

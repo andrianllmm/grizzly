@@ -1,0 +1,13 @@
+t = table [ name | dept | level | salary, "Ana" | "eng" | "sr" | 60000, "Bo" | "ops" | "jr" | 40000, "Cy" | "eng" | "jr" | 50000, "Di" | "eng" | "sr" | 70000 ];
+print(summarize(t, n: count(name), low: min(name)));
+# expect: n | low
+# expect: --+----
+# expect: 4 | Ana
+print(summarize(filter(t, false), n: count(name), total: sum(salary), average: mean(salary)));
+# expect: n | total | average
+# expect: --+-------+--------
+# expect: 0 | 0     | null
+print(group_by(t, dept) |> filter(true) |> summarize(n: count(name)));
+# expect: n
+# expect: -
+# expect: 4
