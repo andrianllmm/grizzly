@@ -304,11 +304,22 @@ impl<'a> Scanner<'a> {
     /// Scans interpolation inside a string
     fn scan_interpolation(&mut self) -> bool {
         let mut brace_depth = 0;
+        let err_length = self.errors.len();
 
         self.add_token(TokenType::InterpolationStart);
 
         loop {
             if self.is_at_end() || self.peek() == '\n' {
+                let string_unterminated = self.errors.len() > err_length
+                    && matches!(
+                        self.errors.last().map(|error| &error.kind),
+                        Some(ScanErrorKind::UnterminatedString)
+                    );
+
+                if string_unterminated {
+                    self.errors.pop();
+                }
+
                 self.error(ScanErrorKind::UnterminatedInterpolation);
                 return false;
             }
