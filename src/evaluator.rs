@@ -81,6 +81,8 @@ pub enum RuntimeErrorKind {
     ColumnExists,
     /// A signal to propagate the return value to the latest caller
     ReturnSignal { value: Value },
+    /// A match with no matches through its cases and has no else branch
+    NoCaseMatched,
 }
 
 impl Display for RuntimeError {
@@ -136,6 +138,7 @@ impl Display for RuntimeError {
             RuntimeErrorKind::ReturnSignal { value: _ } => {
                 unreachable!("return signal is caught by the call")
             }
+            RuntimeErrorKind::NoCaseMatched => "No case matched".to_string(),
         };
         write!(f, "Error at line {}: {}", self.token.line(), message)
     }
@@ -736,6 +739,35 @@ impl Interpreter {
                     self.evaluate(then_branch)
                 } else {
                     self.evaluate(else_branch)
+                }
+            }
+            Expr::Match {
+                keyword,
+                value,
+                cases,
+                else_branch,
+            } => {
+                let val = self.evaluate(value)?;
+
+                for case in cases {
+                    let truth_flag = match &case.pattern.operator {
+                        Some(token) => {
+                            binary(val.clone(), token, self.evaluate(&case.pattern.body)?)
+                        }
+                        None => Ok(Value::Bool(is_equal(
+                            &val,
+                            &self.evaluate(&case.pattern.body)?,
+                        ))),
+                    };
+
+                    if is_truthy(&truth_flag?) {
+                        return self.evaluate(&case.expression);
+                    }
+                }
+
+                match else_branch {
+                    Some(expr) => Ok(self.evaluate(expr)?),
+                    None => Err(RuntimeError::new(keyword, RuntimeErrorKind::NoCaseMatched)),
                 }
             }
         }

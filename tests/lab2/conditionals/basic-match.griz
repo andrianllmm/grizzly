@@ -1,0 +1,4 @@
+match age {
+    case > 65 => "senior"
+    else => "minor"
+};

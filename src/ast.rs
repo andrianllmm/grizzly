@@ -95,6 +95,12 @@ pub enum Expr {
         then_branch: Box<Expr>,
         else_branch: Box<Expr>,
     },
+    Match {
+        keyword: Token,
+        value: Box<Expr>,
+        cases: Vec<Rc<Case>>,
+        else_branch: Option<Box<Expr>>,
+    },
 }
 
 /// One argument of a call: `expr`, or `name: expr` when named.
@@ -130,6 +136,20 @@ pub enum LambdaBody {
     Expression(Box<Expr>),
     /// `x -> { ... }`, the statements of a block.
     Block(Vec<Stmt>),
+}
+
+// Pattern is used for evaluating cases with values
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pattern {
+    pub operator: Option<Token>,
+    pub body: Box<Expr>,
+}
+
+/// The contents of a case
+#[derive(Debug, PartialEq)]
+pub struct Case {
+    pub pattern: Pattern,
+    pub expression: Box<Expr>,
 }
 
 /// The value of a literal expression.
@@ -202,6 +222,21 @@ impl Expr {
                 condition.collect_names(names);
                 then_branch.collect_names(names);
                 else_branch.collect_names(names);
+            }
+            Expr::Match {
+                keyword: _,
+                value,
+                cases,
+                else_branch,
+            } => {
+                value.collect_names(names);
+                for case in cases {
+                    case.pattern.body.collect_names(names);
+                    case.expression.collect_names(names);
+                }
+                if let Some(else_branch) = else_branch {
+                    else_branch.collect_names(names);
+                }
             }
         }
     }

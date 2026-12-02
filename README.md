@@ -186,10 +186,15 @@ assignment  → IDENTIFIER ( "=" | "+=" | "-=" | "*=" | "/=" | "|=" ) assignment
             | lambda
             | pipe
             | ifthen
+            | matchExpr
 
 lambda      → ( IDENTIFIER | "(" parameters? ")" ) "->" ( expression | block )
 
 ifthen      → "if" expression "then" expression "else" expression
+
+matchExpr   → "match" expression "{" ( "case" pattern "=>" expression )* ( "else" "=>" expression )? "}"
+
+pattern     → ( "==" | "!=" | "<" | "<=" | ">" | ">=")? term
 
 parameters  → parameter ( "," parameter )*
 
@@ -417,6 +422,7 @@ Operands are evaluated left to right, and both are evaluated before the operator
 
 - Conditions: tested with the truthiness rule. Only the chosen branch runs, and each branch is a block with its own scope
 - `if` without `else`: does nothing when the condition is falsey
+- Each subject in `match` is evaluated once. Only the first matching case in `match` is evaluated. When no `case` is evaluated successfully and there is no `else`, a runtime error `No case matched` is returned.
 - Dangling else binds to: can't arise, since every branch is a braced block, so each `else` belongs to the `if` whose block just closed
 - `while`: tests the condition before every iteration, so a falsey condition runs the body zero times. Each iteration runs the body as a fresh block
 - `for x in list`: runs the body once per element, in order. Each iteration runs the body in a fresh block with `x` defined there, so `x` never updates an outer `x` and is gone after the loop, and a lambda created in the body keeps its own `x`. An empty list runs the body zero times
@@ -435,7 +441,7 @@ Operands are evaluated left to right, and both are evaluated before the operator
 - Calling a non-function: `Can only call functions`, a runtime error (exit 70)
 - Deep recursion: calls past a fixed depth limit raise `Stack overflow`, a runtime error (exit 70), instead of crashing the host
 
-Planned for Lab 5, not built yet: `match`/`case`, and string interpolation.
+Planned for Lab 5, not built yet: string interpolation.
 
 ### Tables
 

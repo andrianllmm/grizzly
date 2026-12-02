@@ -33,7 +33,6 @@ pub fn print_stmt(stmt: &Stmt) -> String {
             print(iterable),
             print_block(body)
         ),
-
         Stmt::Return { value, .. } => match value {
             Some(ex) => format!("(return {})", print(ex)),
             None => "(return)".to_string(),
@@ -143,6 +142,37 @@ pub fn print(expr: &Expr) -> String {
                 print(then_branch),
                 print(else_branch)
             )
+        }
+        Expr::Match {
+            keyword: _,
+            value,
+            cases,
+            else_branch,
+        } => {
+            let cases: Vec<String> = cases
+                .iter()
+                .map(|case| {
+                    format!(
+                        "(case {} {} {})",
+                        match &case.pattern.operator {
+                            Some(op) => op.lexeme(),
+                            None => "==",
+                        },
+                        print(&case.pattern.body),
+                        print(&case.expression)
+                    )
+                })
+                .collect();
+
+            match else_branch {
+                Some(expression) => format!(
+                    "(match {} {} (else {}))",
+                    print(value),
+                    cases.join(" "),
+                    print(expression)
+                ),
+                None => format!("(match {} {})", print(value), cases.join(" ")),
+            }
         }
     }
 }
