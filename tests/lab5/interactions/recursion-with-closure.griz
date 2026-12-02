@@ -1,0 +1,10 @@
+# A recursive inner function reads a binding from its factory.
+make_power = base -> {
+    power = e -> if e == 0 then 1 else base * power(e - 1);
+    return power;
+};
+pow2 = make_power(2);
+pow3 = make_power(3);
+print(pow2(10));                # expect: 1024
+print(pow3(3));                 # expect: 27
+print(pow2(0));                 # expect: 1

@@ -1,0 +1,14 @@
+fact = n -> if n <= 1 then 1 else n * fact(n - 1);
+print(fact(5));                 # expect: 120
+
+even = n -> {
+    if n == 0 { return true; }
+    return odd(n - 1);
+};
+odd = n -> {
+    if n == 0 { return false; }
+    return even(n - 1);
+};
+print(even(10));                # expect: true
+print(odd(7));                  # expect: true
+print(even(3));                 # expect: false

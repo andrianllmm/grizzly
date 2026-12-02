@@ -1,0 +1,17 @@
+# Two closures made by one call see the same binding.
+make_box = () -> {
+    value = 0;
+    return [(v) -> { value = v; }, () -> value];
+};
+fs = make_box();
+set = null;
+get = null;
+i = 0;
+for f in fs {
+    if i == 0 { set = f; } else { get = f; }
+    i += 1;
+}
+set(5);
+print(get());                   # expect: 5
+set(7);
+print(get());                   # expect: 7
