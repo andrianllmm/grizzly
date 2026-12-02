@@ -21,7 +21,7 @@ mod evaluator;
 mod function;
 #[path = "../../../src/keyword.rs"]
 mod keyword;
-#[path = "../../../src/native.rs"]
+#[path = "../../../src/native/mod.rs"]
 mod native;
 #[path = "../../../src/params.rs"]
 mod params;
