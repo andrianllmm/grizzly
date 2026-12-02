@@ -16,6 +16,7 @@ mod callable;
 mod cells;
 mod environment;
 mod evaluator;
+mod format;
 mod function;
 mod keyword;
 mod native;
