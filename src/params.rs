@@ -75,6 +75,24 @@ impl Param {
         }
     }
 
+    /// A named parameter taking a column name, e.g. `on: dept`.
+    pub const fn named_column(name: &'static str, required: bool) -> Param {
+        Param {
+            name,
+            kind: Kind::Column,
+            shape: Shape::Named { required },
+        }
+    }
+
+    /// An optional named parameter taking one of `words`, e.g. `how: left`.
+    pub const fn named_option(name: &'static str, words: &'static [&'static str]) -> Param {
+        Param {
+            name,
+            kind: Kind::Option(words),
+            shape: Shape::Named { required: false },
+        }
+    }
+
     /// Any number of `name: row` pairs, e.g. `bonus: salary * 0.1`.
     pub const fn named_rows(name: &'static str) -> Param {
         Param {
@@ -104,7 +122,6 @@ pub enum Kind {
 /// at most one `Variadic`. The first parameter takes a `Value`, since a piped
 /// value always lands there.
 #[derive(Debug, Clone, Copy)]
-#[expect(dead_code, reason = "used by the table verbs after filter")]
 pub enum Shape {
     /// Exactly one positional argument.
     Required,
