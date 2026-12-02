@@ -12,6 +12,12 @@
 
 Grizzly is a small language for transforming tabular data. It's built for data analysts and engineers who'd otherwise reach for a general-purpose language or a SQL dialect to do the same repetitive work. Tables are first-class values, definable inline or loaded from a file. Every transformation is just an ordinary function, chained with pipes rather than nested calls or query clauses. Code reads top to bottom in the same order it runs, so a pipeline looks like the sequence of steps it performs. Writing Grizzly should feel like describing a data pipeline, not programming one.
 
+## Paradigm
+
+Grizzly is imperative, with first-class functions, and oriented around table pipelines. A program is a sequence of statements that run top to bottom, and bindings are mutable. Functions are values, so they can be passed, returned, and closed over. Tables are immutable values, and every transformation is a function that takes a table and returns a new one, chained with `|>`.
+
+Why: the work Grizzly targets is a sequence of steps over a table, and an imperative, statement-by-statement model matches that order directly. Pipelines keep each step a plain function call instead of a query clause, and first-class functions let users wrap verbs into their own steps. Immutable tables keep each step from affecting the others, as in a functional pipeline, without asking users to give up loops and reassignment.
+
 ## Host language and build
 
 - Host language: Rust (Release)
@@ -294,6 +300,14 @@ row         → expression ( "|" expression )*
 - A trailing `,` after the last row is `Missing expression`, the same as in a list.
 
 ## Semantics
+
+### Evaluation strategy
+
+- Eager (call by value): an expression is evaluated as soon as it's reached, and a function's arguments are evaluated before its body runs
+- Left to right: operands, call arguments (positional then named), list elements, and table cells are evaluated left to right. `and` and `or` short-circuit, and `if` and `match` evaluate only the chosen branch
+- Pipes: `x |> f(a)` evaluates `x`, then `f`, then `a`, and calls `f(x, a)`
+- Row expressions are the exception: a table verb receives them unevaluated and evaluates them once per row (or once per group in `summarize`), with that row's columns bound, see Row context
+- Defaults are evaluated at each call that leaves their parameter out, see Control flow and functions
 
 ### Values and types
 
