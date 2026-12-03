@@ -14,4 +14,6 @@ examples = [
   { file = "closures", title = "Closures" },
   { file = "control", title = "Control flow" },
   { file = "scope", title = "Scope" },
+  { file = "gradebook", title = "Gradebook report" },
+  { file = "inventory", title = "Inventory simulation" },
 ]

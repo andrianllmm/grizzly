@@ -1,0 +1,71 @@
+# Inventory simulation: run a shop for two weeks under different reorder
+# policies, and compare how many sales each one misses.
+
+# A seeded random number generator. `state` lives in the closure, so each
+# generator keeps its own sequence and nothing else can touch it.
+make_rng = seed -> {
+  state = seed;
+  return () -> {
+    state = (state * 1103515245 + 12345) % 2147483648;
+    return state;
+  };
+};
+
+# Daily demand between `low` and `high`, drawn from a generator.
+make_demand = (rng, low, high) -> () -> low + rng() % (high - low + 1);
+
+# A policy looks at the stock at closing and returns how many units to order.
+reorder_at = (point, amount) -> stock -> if stock <= point then amount else 0;
+top_up_to = level -> stock -> if stock < level then level - stock else 0;
+never = stock -> 0;
+
+# Runs `days` days and returns one row per day. Orders arrive the next morning.
+# The same seed gives every policy the same customers.
+simulate = (policy, days = 14, start = 20, seed = 7) -> {
+  demand = make_demand(make_rng(seed), 4, 14);
+  stock = start;
+  arriving = 0;
+  log = table [day | stock | sold | missed | ordered];
+  day = 1;
+  while day <= days {
+    stock += arriving;
+    wanted = demand();
+    sold = if wanted > stock then stock else wanted;
+    stock -= sold;
+    arriving = policy(stock);
+    log |= concat(table [
+      day | stock | sold | missed        | ordered,
+      day | stock | sold | wanted - sold | arriving
+    ]);
+    day += 1;
+  }
+  return log;
+};
+
+print("First week, reordering 15 at 6");
+simulate(reorder_at(6, 15))
+  |> head(7)
+  |> print;
+
+# One row of totals per policy, stacked and ranked.
+totals = (name, policy) ->
+  simulate(policy)
+    |> summarize(sold: sum(sold), missed: sum(missed), ordered: sum(ordered))
+    |> add_col(policy: name)
+    |> select(policy, sold, missed, ordered);
+
+print("\nTwo weeks");
+concat(
+  totals("reorder 15 at 6", reorder_at(6, 15)),
+  totals("top up to 25", top_up_to(25)),
+  totals("never reorder", never)
+)
+  |> sort(missed)
+  |> print;
+
+# Sweep the reorder point.
+print("");
+for point in [2, 4, 6, 8] {
+  missed = simulate(reorder_at(point, 15)) |> pull(missed) |> sum;
+  print("Reorder at {point}: {missed} missed");
+}
