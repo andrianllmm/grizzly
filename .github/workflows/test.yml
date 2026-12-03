@@ -14,3 +14,4 @@ jobs:
       - run: python3 run_tests.py tests/lab3
       - run: python3 run_tests.py tests/lab4
       - run: python3 run_tests.py tests/lab5
+      - run: for f in examples/*.griz website/static/examples/*.griz; do echo "$f"; ./run "$f" > /dev/null || exit 1; done
