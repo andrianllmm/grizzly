@@ -1,0 +1,35 @@
+# Combine tables: join on a key, or stack rows.
+orders = table [
+  order_id | customer_id | amount,
+  1        | 10          | 250,
+  2        | 11          | 80,
+  3        | 10          | 40,
+  4        | 12          | 300
+];
+
+customers = table [
+  customer_id | name,
+  10          | "Ana",
+  11          | "Bo"
+];
+
+# Inner (the default) keeps matched rows only.
+orders
+  |> join(customers, on: customer_id)
+  |> print;
+
+# Left keeps every order, with `null` where no customer matches.
+orders
+  |> join(customers, on: customer_id, how: left)
+  |> print;
+
+# Keys with different names: rename one side first.
+accounts = table [id | plan, 10 | "pro", 12 | "free"];
+orders
+  |> join(accounts |> rename(id: customer_id), on: customer_id)
+  |> print;
+
+# `concat` stacks tables with the same columns.
+q1 = table [month | total, "Jan" | 100, "Feb" | 120];
+q2 = table [month | total, "Apr" | 90];
+q1 |> concat(q2) |> print;

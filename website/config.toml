@@ -11,7 +11,13 @@ vscode = "https://marketplace.visualstudio.com/items?itemName=andrianllmm.grizzl
 # Each is `static/examples/<file>.griz`.
 example_groups = [
   { title = "Tables", examples = [
-    { file = "filter", title = "Filter a table" },
+    { file = "filter", title = "Filter rows" },
+    { file = "columns", title = "Select and derive columns" },
+    { file = "rows", title = "Sort, slice, and dedupe" },
+    { file = "groups", title = "Group and summarize" },
+    { file = "joins", title = "Join and stack" },
+    { file = "nulls", title = "Missing values" },
+    { file = "access", title = "Columns as lists" },
     { file = "wrap", title = "Wrap a verb" },
   ] },
   { title = "Language", examples = [

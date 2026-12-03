@@ -1,0 +1,39 @@
+# Group and summarize: one row per group.
+orders = table [
+  region  | tier      | amount,
+  "north" | "vip"     | 500,
+  "north" | "regular" | 120,
+  "south" | "regular" | 80,
+  "south" | "vip"     | 900,
+  "south" | "regular" | 60,
+  "east"  | "regular" | 200
+];
+
+# Aggregates run over each group's rows.
+orders
+  |> group_by(region)
+  |> summarize(
+       orders: count(amount),
+       total: sum(amount),
+       smallest: min(amount),
+       biggest: max(amount)
+     )
+  |> sort(total, desc)
+  |> print;
+
+# An aggregate's argument can be any row expression.
+orders
+  |> group_by(region)
+  |> summarize(vip_total: sum(if tier == "vip" then amount else 0))
+  |> print;
+
+# Group by more than one column.
+orders
+  |> group_by(region, tier)
+  |> summarize(total: sum(amount))
+  |> print;
+
+# With no `group_by`, the whole table is one group.
+orders
+  |> summarize(total: sum(amount), average: mean(amount))
+  |> print;

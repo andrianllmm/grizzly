@@ -1,0 +1,27 @@
+# Leave the table: pull a column, take a row, read a cell.
+staff = table [
+  name  | dept    | salary,
+  "Ana" | "eng"   | 60000,
+  "Bo"  | "eng"   | 45000,
+  "Cy"  | "sales" | 70000
+];
+
+# `pull` turns a column into a list, so list code can use it.
+salaries = staff |> pull(salary);
+print("Salaries: {salaries}, highest {salaries |> max}");
+
+# Outside `summarize`, aggregates take lists, so compute first, then filter.
+average = salaries |> mean;
+staff
+  |> filter(salary > average)
+  |> print;
+
+# `first_row` and `get` read a single value.
+top = staff |> sort(salary, desc) |> first_row();
+print("{get(top, name)} earns the most");
+
+# A loop over a column's values runs a pipeline per group.
+for d in staff |> distinct(dept) |> pull(dept) {
+  n = staff |> filter(dept == d) |> length;
+  print("{d}: {n} {if n == 1 then "person" else "people"}");
+}

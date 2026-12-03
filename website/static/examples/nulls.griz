@@ -1,0 +1,29 @@
+# Missing values: `null` spreads through math, and aggregates skip it.
+orders = table [
+  item      | quantity | unit_price,
+  "pen"     | 10       | 2,
+  "pad"     | null     | 5,
+  "ink"     | 3        | 12,
+  "stapler" | 1        | null
+];
+
+# Math with a `null` gives `null`.
+orders
+  |> add_col(revenue: quantity * unit_price)
+  |> print;
+
+# `null` is falsey, so `filter` drops those rows.
+orders
+  |> filter(quantity > 2)
+  |> print;
+
+# Aggregates skip `null`s.
+orders
+  |> summarize(rows: count(item), counted: count(quantity), total: sum(quantity))
+  |> print;
+
+# `fill_null` replaces a missing value with a default.
+orders
+  |> update_col(quantity: fill_null(quantity, 0), unit_price: fill_null(unit_price, 0))
+  |> add_col(revenue: quantity * unit_price)
+  |> print;

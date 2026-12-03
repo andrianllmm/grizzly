@@ -1,0 +1,32 @@
+# Column verbs: pick, drop, derive, replace, and rename columns.
+staff = table [
+  name  | dept    | salary | ssn,
+  "Ana" | "eng"   | 60000  | "111",
+  "Bo"  | "eng"   | 45000  | "222",
+  "Cy"  | "sales" | 70000  | "333"
+];
+
+staff |> select(name, salary) |> print;
+
+# `|=` pipes a binding back into itself.
+staff |= drop(ssn);
+
+# Pairs apply in order, so `total` sees `bonus`.
+staff
+  |> add_col(bonus: salary / 10, total: salary + bonus)
+  |> print;
+
+# `update_col` replaces a column; `rename` keeps its position.
+staff
+  |> update_col(salary: salary + 5000)
+  |> rename(dept: team, salary: pay)
+  |> print;
+
+# A derived column can branch with `if` or `match`.
+staff
+  |> add_col(band: match salary {
+       case >= 65000 => "senior"
+       case >= 50000 => "mid"
+       else => "junior"
+     })
+  |> print;
