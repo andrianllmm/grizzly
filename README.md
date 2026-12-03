@@ -142,6 +142,7 @@ amount2
 ### String interpolation
 
 - `{expr}` inside a string literal embeds an expression's text value. `"Hi {name}"` desugars at parse time to `"Hi " ++ to_string(name)`, no new evaluator behavior needed.
+- Interpolations desugars expressions inside `{}` into concatenation with a call to the native function `to_string`. A user variable with the same name would fail and return a runtime error `Can only call functions`.
 
 ## Whitespace and termination
 
@@ -467,8 +468,6 @@ Operands are evaluated left to right, and both are evaluated before the operator
 - Arity mismatch: `Expected 2 arguments but got 1.`, a runtime error (exit 70). With defaults, `Expected at least 1 arguments but got 0.` or `Expected at most 2 arguments but got 3.`. A required parameter left out when named arguments are used is `Missing argument 'a'`. Natives and lambdas are checked the same way, before any argument is evaluated
 - Calling a non-function: `Can only call functions`, a runtime error (exit 70)
 - Deep recursion: calls past a fixed depth limit raise `Stack overflow`, a runtime error (exit 70), instead of crashing the host
-
-Planned for Lab 5, not built yet: string interpolation.
 
 ### Tables
 

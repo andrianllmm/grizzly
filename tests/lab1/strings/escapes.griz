@@ -1,1 +1,1 @@
-"line1\nline2\ttabbed\n\"quoted\"\n\\backslash\\"
+"line1\nline2\ttabbed\n\"quoted\"\n\\backslash\\lbrace\{rbrace\}"

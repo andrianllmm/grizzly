@@ -1,0 +1,8 @@
+Token(type=STRING, lexeme="Value , literal=Value , line=1)
+Token(type=INTERPOLATE_START, lexeme={, literal=, line=1)
+Token(type=IDENTIFIER, lexeme=x, literal=, line=1)
+Token(type=ADD, lexeme=+, literal=, line=1)
+Token(type=INTEGER, lexeme=1, literal=1, line=1)
+Token(type=INTERPOLATE_END, lexeme=}, literal=, line=1)
+Token(type=STRING, lexeme=", literal=, line=1)
+Token(type=EOF, lexeme=, literal=, line=2)

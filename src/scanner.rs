@@ -18,10 +18,12 @@ pub enum ScanErrorKind {
     MissingOneOf(&'static [char]),
     /// The line or file ended before the closing `"`.
     UnterminatedString,
-    /// Only `\n`, `\t`, `\"`, and `\\` are supported.
+    /// Only `\n`, `\t`, `\"`, `\\`, '\{', and '\}' are supported.
     InvalidEscapeSequence(char),
     /// A malformed number, e.g. `1.`, `1.2.3`, or an integer too large for `i64`.
     InvalidNumber,
+    /// An interpolation not closed inside a string
+    UnterminatedInterpolation,
 }
 
 impl Display for ScanError {
@@ -35,6 +37,7 @@ impl Display for ScanError {
             ScanErrorKind::UnterminatedString => "Unterminated string".to_string(),
             ScanErrorKind::InvalidEscapeSequence(c) => format!("Invalid escape sequence '\\{}'", c),
             ScanErrorKind::InvalidNumber => "Invalid number".to_string(),
+            ScanErrorKind::UnterminatedInterpolation => "Interpolation not closed".to_string(),
         };
         write!(f, "Error at line {}: {}", self.line, message)
     }
@@ -215,6 +218,17 @@ impl<'a> Scanner<'a> {
         let mut s = String::new();
 
         while !self.is_at_end() && self.peek() != '\n' && self.peek() != '"' {
+            if self.peek() == '{' {
+                self.add_token(TokenType::String(s.clone()));
+                s.clear();
+                self.start = self.current;
+                self.advance();
+                if !self.scan_interpolation() {
+                    return;
+                }
+                continue;
+            }
+
             let c = self.advance();
 
             if c != '\\' {
@@ -233,6 +247,8 @@ impl<'a> Scanner<'a> {
                 't' => s.push('\t'),
                 '"' => s.push('"'),
                 '\\' => s.push('\\'),
+                '{' => s.push('{'),
+                '}' => s.push('}'),
                 c => self.error(ScanErrorKind::InvalidEscapeSequence(c)),
             }
         }
@@ -281,6 +297,54 @@ impl<'a> Scanner<'a> {
             match text.parse::<i64>() {
                 Ok(n) => self.add_token(TokenType::Integer(n)),
                 Err(_) => self.error(ScanErrorKind::InvalidNumber),
+            }
+        }
+    }
+
+    /// Scans interpolation inside a string
+    fn scan_interpolation(&mut self) -> bool {
+        let mut brace_depth = 0;
+        let err_length = self.errors.len();
+
+        self.add_token(TokenType::InterpolationStart);
+
+        loop {
+            if self.is_at_end() || self.peek() == '\n' {
+                let string_unterminated = self.errors.len() > err_length
+                    && matches!(
+                        self.errors.last().map(|error| &error.kind),
+                        Some(ScanErrorKind::UnterminatedString)
+                    );
+
+                if string_unterminated {
+                    self.errors.pop();
+                }
+
+                self.error(ScanErrorKind::UnterminatedInterpolation);
+                return false;
+            }
+
+            self.start = self.current;
+
+            // A } at depth zero ends this interpolation. Nested braces remain
+            // normal expression tokens.
+            if self.peek() == '}' && brace_depth == 0 {
+                self.advance();
+                self.add_token(TokenType::InterpolationEnd);
+                self.start = self.current;
+                return true;
+            }
+
+            match self.peek() {
+                '{' => {
+                    brace_depth += 1;
+                    self.scan_token();
+                }
+                '}' => {
+                    brace_depth -= 1;
+                    self.scan_token();
+                }
+                _ => self.scan_token(),
             }
         }
     }

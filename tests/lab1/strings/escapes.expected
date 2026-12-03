@@ -1,2 +1,2 @@
-Token(type=STRING, lexeme="line1\nline2\ttabbed\n\"quoted\"\n\\backslash\\", literal=line1\nline2\ttabbed\n\"quoted\"\n\\backslash\\, line=1)
+Token(type=STRING, lexeme="line1\nline2\ttabbed\n\"quoted\"\n\\backslash\\lbrace\{rbrace\}", literal=line1\nline2\ttabbed\n\"quoted\"\n\\backslash\\lbrace{rbrace}, line=1)
 Token(type=EOF, lexeme=, literal=, line=2)

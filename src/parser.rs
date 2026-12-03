@@ -779,10 +779,14 @@ impl Parser {
     fn primary(&mut self) -> Result<Expr, ParseError> {
         let token = self.peek().clone();
 
+        if let TokenType::String(_) = token.token_type() {
+            self.advance();
+            return self.parse_interpolated_string(token);
+        }
+
         let value = match token.token_type() {
             TokenType::Integer(n) => Some(LiteralValue::Int(*n)),
             TokenType::Float(n) => Some(LiteralValue::Float(*n)),
-            TokenType::String(s) => Some(LiteralValue::Str(s.clone())),
             TokenType::True => Some(LiteralValue::Bool(true)),
             TokenType::False => Some(LiteralValue::Bool(false)),
             TokenType::Null => Some(LiteralValue::Null),
@@ -824,6 +828,40 @@ impl Parser {
         }
 
         Err(self.error(ParseErrorKind::UnexpectedToken))
+    }
+
+    /// Check a string for interpolations
+    fn parse_interpolated_string(&mut self, first_chunk: Token) -> Result<Expr, ParseError> {
+        let line = first_chunk.line();
+        let mut result = string_chunk_expr(first_chunk);
+
+        while self.match_token(&[TokenType::InterpolationStart]).is_some() {
+            // Stops at InterpolationEnd because that marker is not an expression operator.
+            let embedded = self.expression()?;
+            self.consume(&TokenType::InterpolationEnd, ParseErrorKind::UnclosedBrace)?;
+
+            let callee = Expr::Variable {
+                name: Token::new(TokenType::Identifier, "to_string", line),
+            };
+            let converted = Expr::Call {
+                callee: Box::new(callee),
+                paren: Token::new(TokenType::RParen, ")", line),
+                arguments: vec![Argument {
+                    name: None,
+                    value: Rc::new(embedded),
+                }],
+            };
+
+            result = concat_expr(result, converted, line);
+
+            let next_chunk = self.consume(
+                &TokenType::String(String::new()),
+                ParseErrorKind::UnexpectedToken,
+            )?;
+            result = concat_expr(result, string_chunk_expr(next_chunk), line);
+        }
+
+        Ok(result)
     }
 
     /// `table → "table" "[" header ( "," row )* "]"`, with `table` already consumed.
@@ -954,5 +992,28 @@ impl Parser {
             kind,
             found,
         }
+    }
+}
+
+// Helper function for getting a string chunk.
+// Mostly used to get chunks for string interpolation.
+fn string_chunk_expr(token: Token) -> Expr {
+    let line = token.line();
+    let TokenType::String(text) = token.token_type().clone() else {
+        unreachable!("expected a string chunk");
+    };
+
+    Expr::Literal {
+        value: LiteralValue::Str(text),
+        line,
+    }
+}
+
+// Helper function for adding string concatenation for string interpolation
+fn concat_expr(left: Expr, right: Expr, line: u32) -> Expr {
+    Expr::Binary {
+        left: Box::new(left),
+        operator: Token::new(TokenType::StringConcat, "++", line),
+        right: Box::new(right),
     }
 }
