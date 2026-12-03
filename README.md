@@ -936,6 +936,44 @@ monthly_regional_report = () -> {
 monthly_regional_report();
 ```
 
+## Examples
+
+Programs under [`examples/`](examples) run as scripts and exit 0. Each has a notebook of the same name that walks through it cell by cell, and every one is also in the [playground](https://grizzly.andrianllmm.dev/playground/).
+
+| Example                                             | What it does                                                                                 | Shows                                                        |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [`gradebook.griz`](examples/gradebook.griz)         | Weighs quiz, exam, and project scores, assigns letter grades, and reports per section        | closures, `match`, wrapping a verb, table verbs              |
+| [`inventory.griz`](examples/inventory.griz)         | Simulates two weeks of a shop's stock under three reorder policies and compares missed sales | closures with private state, higher-order functions, `while` |
+| [`running-total.griz`](examples/running-total.griz) | Totals a shopping trip with nested blocks                                                    | assignment, block scope                                      |
+
+Run one from the repo root after `./build.sh`:
+
+```sh
+./run examples/gradebook.griz
+./run examples/inventory.griz
+./run examples/running-total.griz
+```
+
+For a notebook, set up the kernel (see Jupyter), then open e.g. `examples/gradebook.ipynb` in JupyterLab and pick the "Grizzly" kernel.
+
+The examples share one style, which keeps code in the order it runs:
+
+- A pipeline ends with `|> print`, so printing is its last step, e.g. `graded |> group_by(section) |> summarize(...) |> print;`. A single value or a string uses `print(x)`
+- Text is built with interpolation, `"{name} scored {final}"`, not `++` and `to_string`
+- Updating a binding with a step uses `|=`, e.g. `staff |= drop(ssn);` or `log |= concat(row);`
+
+### Writing them
+
+Writing the gradebook felt like the language was built for it: each step is one line of the pipeline, and `match` inside `add_col` reads like a spec. Pipelines and closures held up in the simulation too: seeding a generator in a closure was pleasant, and `|= concat(...)` keeps the daily log readable. Pipes work with any function, so a wrapper like `graded |> below(70)` reads like a built-in verb, and interpolation keeps report lines short.
+
+Anything that isn't a table pipeline is annoying:
+
+- Lists can't be indexed, and there's no `break`, so getting the first element of a list takes a helper with a `for` loop
+- There's no list concatenation, so every list is built one `append` at a time, which is also O(n²)
+- No rounding or `Float`-to-`Int` conversion, so averages print as `82.66666666666667`. The examples keep the math in `Int`s instead
+- A table is built a row at a time with `concat` of one-row literals, since there's no way to turn lists into a table
+- With no declaration keyword, a name assigned inside a function updates any global of the same name. In a notebook, a top-level `demand` was silently overwritten by the simulation's own `demand` until we renamed it
+
 ## Design rationale
 
 The language design is grounded in tabular data transformation. Each decision exists to make pipelines read and write naturally, with the structure of the language following the way data transformations are expressed.

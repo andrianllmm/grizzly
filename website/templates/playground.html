@@ -11,7 +11,11 @@
   <div class="toolbar">
     <select id="example" aria-label="Example">
       <option value="" hidden>Your code</option>
-      {% for e in config.extra.examples %}<option value="{{ e.file }}">{{ e.title }}</option>{% endfor %}
+      {% for g in config.extra.example_groups %}
+      <optgroup label="{{ g.title }}">
+        {% for e in g.examples %}<option value="{{ e.file }}">{{ e.title }}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
     </select>
     <select id="mode" aria-label="Mode">
       <option value="0">Output</option>

@@ -1,9 +1,9 @@
 # Statements end with `;`. Blocks use braces, no parentheses.
 for n in [1, 2, 3, 4, 5] {
   if n % 2 == 0 {
-    print(to_string(n) ++ " is even");
+    print("{n} is even");
   } else {
-    print(to_string(n) ++ " is odd");
+    print("{n} is odd");
   }
 }
 
@@ -15,7 +15,7 @@ fib = n -> {
 i = 0;
 fibs = [];
 while i < 10 {
-  fibs = append(fibs, fib(i));
+  fibs |= append(fib(i));
   i += 1;
 }
 print(fibs);

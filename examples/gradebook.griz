@@ -1,0 +1,65 @@
+# Gradebook: weigh scores, assign letters, and report per section.
+
+scores = table [
+  student | section | quiz | exam | project,
+  "Ana"   | "A"     | 88   | 92   | 95,
+  "Bo"    | "A"     | 72   | 65   | 80,
+  "Cy"    | "A"     | 95   | 89   | 70,
+  "Di"    | "B"     | 60   | 58   | 75,
+  "Ed"    | "B"     | 85   | 91   | 88,
+  "Fe"    | "B"     | 78   | 74   | null,
+  "Gi"    | "C"     | 91   | 97   | 99,
+  "Ho"    | "C"     | 55   | 49   | 62
+];
+
+# A closure fixes the weights, so the grading policy is one value.
+# Weights are percents, so the math stays in `Int`s.
+make_weigher = (quiz_w, exam_w, project_w) ->
+  (quiz, exam, project) -> (quiz * quiz_w + exam * exam_w + project * project_w) / 100;
+
+weigh = make_weigher(30, 50, 20);
+
+letter = score -> match score {
+  case >= 90 => "A"
+  case >= 80 => "B"
+  case >= 70 => "C"
+  case >= 60 => "D"
+  else => "F"
+};
+
+# A missing project counts as zero. `grade` sees `final`, made just before it.
+graded =
+  scores
+    |> update_col(project: fill_null(project, 0))
+    |> add_col(final: weigh(quiz, exam, project), grade: letter(final))
+    |> sort(final, desc);
+
+print("Grades");
+graded
+  |> select(student, section, final, grade)
+  |> print;
+
+print("\nSections");
+graded
+  |> group_by(section)
+  |> summarize(
+       students: count(final),
+       average: sum(final) / count(final),
+       passing: sum(if final >= 60 then 1 else 0)
+     )
+  |> print;
+
+# `graded` is sorted, so each section's first row is its best student.
+print("\nTop of each section");
+graded
+  |> distinct(section)
+  |> select(section, student, final)
+  |> print;
+
+# A wrapper takes the cutoff as a value, then pipes like a built-in verb.
+below = (t, cutoff) -> filter(t, final < cutoff);
+
+print("\nFollow-ups");
+for name in graded |> below(70) |> pull(student) {
+  print("{name} scored below 70");
+}

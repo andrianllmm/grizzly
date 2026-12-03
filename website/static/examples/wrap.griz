@@ -9,8 +9,12 @@ staff = table [
 earns_over = (t, amount) -> filter(t, salary > amount);
 in_dept = (t, d) -> filter(t, dept == d);
 
-print(staff |> earns_over(50000) |> in_dept("eng"));
+# Your own verbs pipe like the built-in ones.
+staff
+  |> earns_over(50000)
+  |> in_dept("eng")
+  |> print;
 
 # `|=` pipes a binding back into itself.
 staff |= earns_over(40000);
-print(length(staff));
+print("{length(staff)} earn over 40000");

@@ -1,0 +1,3 @@
+orders
+  |> update_col(qty: fill_null(qty, 0))
+  |> add_col(revenue: qty * price);

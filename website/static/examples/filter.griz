@@ -7,7 +7,18 @@ staff = table [
   "Di"  | "ops"   | 52000
 ];
 
+# The condition runs once per row, with the columns bound.
 staff
   |> filter(salary > 50000)
   |> filter(dept != "ops")
   |> print;
+
+# Combine conditions with `and`, `or`, and `not`.
+staff |> filter(dept == "eng" or salary > 65000) |> print;
+staff |> filter(not (dept == "eng")) |> print;
+
+# Outer variables work too, so a loop can filter per value.
+for cutoff in [50000, 60000] {
+  names = staff |> filter(salary >= cutoff) |> pull(name);
+  print("{cutoff} and up: {names}");
+}
