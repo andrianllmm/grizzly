@@ -1,8 +1,14 @@
-staff = table [
-  name  | dept    | salary,
-  "Ana" | "eng"   | 60000,
-  "Bo"  | "eng"   | 45000,
-  "Cy"  | "sales" | 70000
+orders = table [
+  region  | qty | price,
+  "north" | 10  | 2,
+  "south" | 3   | 12,
+  "north" | 4   | 5,
+  "south" | 8   | 2
 ];
 
-staff |> filter(salary > 50000) |> print;
+orders
+  |> add_col(revenue: qty * price)
+  |> group_by(region)
+  |> summarize(total: sum(revenue))
+  |> sort(total, desc)
+  |> print;
