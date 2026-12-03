@@ -1,0 +1,3 @@
+concat(q1, q2, q3)
+  |> distinct(customer_id)
+  |> select(customer_id);

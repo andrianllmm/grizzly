@@ -1,0 +1,6 @@
+employees
+  |> add_col(band: match salary {
+       case > 100000 => "senior"
+       case > 50000 => "mid"
+       else => "junior"
+     });

@@ -20,11 +20,14 @@ languages = [
   { name = "pandas", file = "pandas.py", lang = "python" },
 ]
 comparisons = [
-  { title = "Filter", dir = "filter" },
   { title = "Aggregate", dir = "group" },
   { title = "Join", dir = "join" },
+  { title = "Stack", dir = "stack" },
   { title = "Derive", dir = "derive" },
+  { title = "Conditional", dir = "conditional" },
+  { title = "Missing values", dir = "nulls" },
   { title = "Top N", dir = "top" },
+  { title = "Filter", dir = "filter" },
 ]
 
 tools = [
