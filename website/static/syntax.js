@@ -1,11 +1,11 @@
-// A small regex highlighter for Grizzly and SQL. One pass, first rule that matches wins.
+// A small regex highlighter for Grizzly, SQL, and Python. One pass, first rule that matches wins.
+// Grizzly strings are scanned by hand, since they hold escapes and `{expr}` interpolations.
 
 const RULES = {
   grizzly: [
     ["com", /#.*/y],
-    ["str", /"(?:\\.|[^"\\\n])*"?/y],
     ["num", /\d+(?:\.\d+)?/y],
-    ["kw", /\b(?:return|if|else|match|case|for|in|while|and|or|not|table)\b/y],
+    ["kw", /\b(?:return|if|then|else|match|case|for|in|while|and|or|not|table)\b/y],
     ["lit", /\b(?:true|false|null)\b/y],
     ["fn", /\b[A-Za-z_]\w*(?=\s*\()/y],
     ["op", /\|>|\|=|->|=>/y],
@@ -31,17 +31,36 @@ function escape(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function highlight(source, lang = "grizzly") {
+const span = (kind, text) => `<span class="hl-${kind}">${escape(text)}</span>`;
+
+// Escapes the scanner accepts (src/scanner.rs).
+const ESCAPES = new Set(["n", "t", '"', "\\", "{", "}"]);
+
+// Highlights from `i`. Inside an interpolation, stops before its closing `}` or at a newline.
+function scan(source, i, lang, interpolating) {
   const rules = RULES[lang];
   let html = "";
   let plain = "";
-  let i = 0;
+  let depth = 0;
   outer: while (i < source.length) {
+    const c = source[i];
+    if (interpolating) {
+      if (c === "\n" || (c === "}" && depth === 0)) break;
+      if (c === "{") depth++;
+      if (c === "}") depth--;
+    }
+    if (lang === "grizzly" && c === '"') {
+      const str = scanString(source, i);
+      html += escape(plain) + str.html;
+      plain = "";
+      i = str.i;
+      continue;
+    }
     for (const [kind, re] of rules) {
       re.lastIndex = i;
       const match = re.exec(source);
       if (match && match[0]) {
-        html += escape(plain) + `<span class="hl-${kind}">${escape(match[0])}</span>`;
+        html += escape(plain) + span(kind, match[0]);
         plain = "";
         i += match[0].length;
         continue outer;
@@ -54,7 +73,49 @@ function highlight(source, lang = "grizzly") {
     plain += skipped;
     i += skipped.length;
   }
-  return html + escape(plain);
+  return { html: html + escape(plain), i };
+}
+
+// Highlights the Grizzly string starting at the `"` at `i`, ending at its closing `"` or the line's end.
+function scanString(source, i) {
+  let html = "";
+  let text = '"';
+  const flush = () => {
+    if (text) html += span("str", text);
+    text = "";
+  };
+  i++;
+  while (i < source.length && source[i] !== "\n") {
+    const c = source[i];
+    if (c === '"') {
+      text += c;
+      i++;
+      break;
+    }
+    if (c === "\\" && ESCAPES.has(source[i + 1])) {
+      flush();
+      html += span("esc", source.slice(i, i + 2));
+      i += 2;
+    } else if (c === "{") {
+      flush();
+      const inner = scan(source, i + 1, "grizzly", true);
+      html += span("interp", "{") + inner.html;
+      i = inner.i;
+      if (source[i] === "}") {
+        html += span("interp", "}");
+        i++;
+      }
+    } else {
+      text += c;
+      i++;
+    }
+  }
+  flush();
+  return { html, i };
+}
+
+function highlight(source, lang = "grizzly") {
+  return scan(source, 0, lang, false).html;
 }
 
 // Fence names used in Markdown, mapped to a rule set.

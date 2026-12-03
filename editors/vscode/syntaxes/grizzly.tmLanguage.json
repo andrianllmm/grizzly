@@ -23,9 +23,29 @@
       "patterns": [
         {
           "name": "constant.character.escape.grizzly",
-          "match": "\\\\[nt\"\\\\]"
-        }
+          "match": "\\\\[nt\"\\\\{}]"
+        },
+        {
+          "name": "invalid.illegal.escape.grizzly",
+          "match": "\\\\."
+        },
+        { "include": "#interpolation" }
       ]
+    },
+    "interpolation": {
+      "name": "meta.interpolation.grizzly",
+      "contentName": "meta.embedded.expression.grizzly",
+      "begin": "\\{",
+      "end": "\\}|$",
+      "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.grizzly" } },
+      "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.grizzly" } },
+      "patterns": [{ "include": "#braces" }, { "include": "$self" }]
+    },
+    "braces": {
+      "comment": "Nested braces inside an interpolation, so their } doesn't end it.",
+      "begin": "\\{",
+      "end": "\\}|$",
+      "patterns": [{ "include": "#braces" }, { "include": "$self" }]
     },
     "keywords": {
       "comment": "Keep in sync with src/keyword.rs (checked by scripts/check-keywords.js).",

@@ -112,6 +112,7 @@ h3 { font-size: 17px; margin: 0 0 6px; }
 .hl-com { color: var(--hl-com); font-style: italic; }
 .hl-fn { color: var(--hl-fn); }
 .hl-op { color: var(--hl-op); font-weight: 600; }
+.hl-esc, .hl-interp { color: var(--hl-op); }
 
 /* Buttons */
 .btn {
