@@ -7,13 +7,20 @@ repo = "https://github.com/andrianllmm/grizzly"
 authors = "Andrian Lloyd Maagma and Julian Hanns Medalla"
 vscode = "https://marketplace.visualstudio.com/items?itemName=andrianllmm.grizzly"
 
-# Playground examples, in dropdown order. Each is `static/examples/<file>.griz`.
-examples = [
-  { file = "filter", title = "Filter a table" },
-  { file = "wrap", title = "Wrap a verb" },
-  { file = "closures", title = "Closures" },
-  { file = "control", title = "Control flow" },
-  { file = "scope", title = "Scope" },
-  { file = "gradebook", title = "Gradebook report" },
-  { file = "inventory", title = "Inventory simulation" },
+# Playground examples, in dropdown order, one `<optgroup>` per group.
+# Each is `static/examples/<file>.griz`.
+example_groups = [
+  { title = "Tables", examples = [
+    { file = "filter", title = "Filter a table" },
+    { file = "wrap", title = "Wrap a verb" },
+  ] },
+  { title = "Language", examples = [
+    { file = "closures", title = "Closures" },
+    { file = "control", title = "Control flow" },
+    { file = "scope", title = "Scope" },
+  ] },
+  { title = "Programs", examples = [
+    { file = "gradebook", title = "Gradebook report" },
+    { file = "inventory", title = "Inventory simulation" },
+  ] },
 ]
