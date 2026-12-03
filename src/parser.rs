@@ -787,7 +787,6 @@ impl Parser {
         let value = match token.token_type() {
             TokenType::Integer(n) => Some(LiteralValue::Int(*n)),
             TokenType::Float(n) => Some(LiteralValue::Float(*n)),
-            TokenType::String(s) => Some(LiteralValue::Str(s.clone())),
             TokenType::True => Some(LiteralValue::Bool(true)),
             TokenType::False => Some(LiteralValue::Bool(false)),
             TokenType::Null => Some(LiteralValue::Null),
