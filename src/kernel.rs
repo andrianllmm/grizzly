@@ -2,7 +2,8 @@
 //!
 //! The kernel script is built into the binary, so it always matches this version.
 //! It's written to `~/.grizzly`, then registers itself with the Jupyter of the
-//! `python3` on PATH (`python` on Windows).
+//! `python3` on PATH (`python` on Windows), along with this binary's path, so the
+//! kernel doesn't depend on Jupyter's PATH.
 
 use crate::EX_SOFTWARE;
 use std::process::{Command, exit};
@@ -20,8 +21,18 @@ pub fn install() {
         fail(&format!("can't write {}: {e}", path.display()));
     }
 
+    let grizzly = match std::env::current_exe() {
+        Ok(exe) => exe,
+        Err(e) => fail(&format!("can't find the grizzly binary: {e}")),
+    };
+
     let python = if cfg!(windows) { "python" } else { "python3" };
-    match Command::new(python).arg(&path).arg("install").status() {
+    match Command::new(python)
+        .arg(&path)
+        .arg("install")
+        .arg(&grizzly)
+        .status()
+    {
         Ok(status) if status.success() => exit(0),
         // Python has already printed why, e.g. Jupyter isn't installed.
         Ok(status) => exit(status.code().unwrap_or(EX_SOFTWARE)),
