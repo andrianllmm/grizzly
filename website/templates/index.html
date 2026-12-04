@@ -21,6 +21,7 @@
           <div class="install-panels">
             {% for i in x.install %}<pre id="install-{{ i.id }}" role="tabpanel" aria-label="{{ i.os }}"><code data-prompt="{{ i.prompt }}">{{ i.cmd }}</code></pre>{% endfor %}
           </div>
+          <a class="version" id="version" hidden></a>
         </div>
       </div>
       <div class="window">
