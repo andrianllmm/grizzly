@@ -2,7 +2,8 @@
 //!
 //! Runs a file, or starts a REPL when no file is given. `--tokenize`,
 //! `--parse`, and `--eval` stop after that stage and print its output.
-//! `--cells` runs whole cells for the Jupyter kernel (see `cells`).
+//! `--cells` runs whole cells for the Jupyter kernel (see `cells`), and
+//! `--install-kernel` sets that kernel up (see `kernel`).
 
 use crate::evaluator::Interpreter;
 use crate::pipeline::Failure;
@@ -19,6 +20,7 @@ mod environment;
 mod evaluator;
 mod format;
 mod function;
+mod kernel;
 mod keyword;
 mod native;
 mod params;
@@ -53,7 +55,7 @@ fn main() {
 /// Runs a Grizzly file, or starts a REPL when no file is given.
 #[derive(Parser)]
 #[command(version)]
-#[command(group = ArgGroup::new("mode").args(["tokenize", "parse", "eval", "cells"]))]
+#[command(group = ArgGroup::new("mode").args(["tokenize", "parse", "eval", "cells", "install_kernel"]))]
 struct Cli {
     /// Stop after scanning and print the tokens
     #[arg(long)]
@@ -70,6 +72,10 @@ struct Cli {
     /// Run cells from stdin for the Jupyter kernel
     #[arg(long, conflicts_with = "file")]
     cells: bool,
+
+    /// Set up the Jupyter kernel (needs Python with Jupyter)
+    #[arg(long, conflicts_with = "file")]
+    install_kernel: bool,
 
     /// Source file to run
     file: Option<String>,
@@ -98,6 +104,9 @@ fn run() {
 
     if cli.cells {
         return cells::run();
+    }
+    if cli.install_kernel {
+        return kernel::install();
     }
 
     match (&cli.file, cli.stage()) {

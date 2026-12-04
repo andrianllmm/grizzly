@@ -2,6 +2,10 @@
 name = "grizzly"
 version = "0.1.0"
 edition = "2024"
+description = "A small language for transforming tabular data"
+repository = "https://github.com/andrianllmm/grizzly"
+homepage = "https://grizzly.andrianllmm.dev"
+license = "Apache-2.0"
 
 [[bin]]
 name = "grizzly"
@@ -10,6 +14,11 @@ path = "src/main.rs"
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
 rustyline = { version = "19.0.0", default-features = false }
+
+# The profile that 'dist' will build with
+[profile.dist]
+inherits = "release"
+lto = "thin"
 
 [package.metadata.commitlint]
 user-hooks = true

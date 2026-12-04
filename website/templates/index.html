@@ -14,6 +14,15 @@
           <a class="btn primary" href="{{ get_url(path='@/playground.md') }}">Try the playground</a>
           <a class="btn" href="{{ get_url(path='@/docs.md') }}">Read the docs</a>
         </div>
+        <div class="install">
+          <div class="tabs" role="tablist" aria-label="Install" hidden>
+            {% for i in x.install %}<button role="tab" aria-controls="install-{{ i.id }}">{{ i.os }}</button>{% endfor %}
+          </div>
+          <div class="install-panels">
+            {% for i in x.install %}<pre id="install-{{ i.id }}" role="tabpanel" aria-label="{{ i.os }}"><code data-prompt="{{ i.prompt }}">{{ i.cmd }}</code></pre>{% endfor %}
+          </div>
+          <a class="version" id="version" hidden></a>
+        </div>
       </div>
       <div class="window">
         <div class="window-bar"><span></span><span></span><span></span><em>pipeline.griz</em></div>
@@ -21,6 +30,14 @@
         <div class="window-bar output-bar"><em>output</em></div>
         {{ <snippet path="hero.txt" /> }}
       </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Get started</h2>
+      <p class="section-lead">After installing, run a file or start the REPL. Or <a href="https://github.com/andrianllmm/grizzly#from-source">build from source</a>.</p>
+      <pre><code>{{ x.start | trim }}</code></pre>
     </div>
   </section>
 
@@ -61,13 +78,6 @@
       <div class="grid">
         {% for item in x.tools %}{{ <card title={item.title} text={item.text} /> }}{% endfor %}
       </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>Get started</h2>
-      <pre><code>{{ x.install | trim }}</code></pre>
     </div>
   </section>
 </main>

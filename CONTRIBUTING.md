@@ -44,6 +44,17 @@ Commits are validated by commitlint (`commitlint.toml`). Format:
 - **scope** - optional, `kebab-case`.
 - **subject** - lower-case/sentence-case, no trailing period, no ending whitespace.
 
+## Releasing
+
+Releases are built by [dist](https://opensource.axo.dev/cargo-dist/) (`.github/workflows/release.yml`, configured in `dist-workspace.toml`).
+
+1. Bump `version` in `Cargo.toml` and merge it into `main`.
+2. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
+
+CI builds every target, then publishes a GitHub Release with the binaries and installers. The site's `install.sh` and `install.ps1` always run the latest release's installer.
+
+To change targets or installers, edit `dist-workspace.toml` and run `dist generate`.
+
 ## Branching & PRs
 
 - Branch off `main`, one change per branch.

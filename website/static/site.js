@@ -1,4 +1,4 @@
-// Page behavior shared by every page: code block actions and comparison tabs.
+// Page behavior shared by every page: code block actions and tabs.
 
 // Code travels to the playground in the URL hash, as URL-safe base64 of its UTF-8.
 function encodeCode(text) {
@@ -80,6 +80,21 @@ function setUpTabs() {
   }
 }
 
+// Windows visitors see the PowerShell install command first.
+function pickInstallTab() {
+  if (/Windows/.test(navigator.userAgent)) document.querySelector('[aria-controls="install-windows"]')?.click();
+}
+
+// Shows the latest release next to the install command, so it always matches what installs.
+function showVersion() {
+  const link = document.getElementById("version");
+  if (!link) return;
+  fetch("https://api.github.com/repos/andrianllmm/grizzly/releases/latest")
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .then(({ tag_name, html_url }) => Object.assign(link, { textContent: tag_name, href: html_url, hidden: false }))
+    .catch(() => {});
+}
+
 // Wide tables scroll inside their own box instead of widening the page.
 function wrapTables() {
   for (const table of document.querySelectorAll(".prose table")) {
@@ -123,6 +138,8 @@ addEventListener("DOMContentLoaded", () => {
   setUpLogo();
   addCodeActions();
   setUpTabs();
+  pickInstallTab();
+  showVersion();
   wrapTables();
   setUpToc();
 });
