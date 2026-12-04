@@ -4,6 +4,7 @@ A wrapper kernel: ipykernel speaks the Jupyter protocol, and each cell runs on
 one `grizzly --cells` process, so bindings survive across cells like in the REPL.
 See https://jupyter-client.readthedocs.io/en/latest/wrapperkernels.html
 
+    grizzly --install-kernel            # copies this file to ~/.grizzly, then runs:
     python3 grizzly_kernel.py install   # registers the kernel with Jupyter
 """
 
