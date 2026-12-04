@@ -39,6 +39,7 @@ The work Grizzly targets is a sequence of steps over a table, and statements tha
 - Host language: Rust, stable channel (built with rustc 1.98.0), release profile
 - Version metadata: `rust-toolchain.toml`
 - Build: `./build.sh`, which produces `target/release/grizzly`
+- Dependencies: [`clap`](https://docs.rs/clap) for command-line arguments
 - Install: `cargo install --path .` puts `grizzly` on your PATH. Use it anywhere this README says `./run`.
 
 ## Running it
@@ -52,6 +53,7 @@ The work Grizzly targets is a sequence of steps over a table, and statements tha
 | `./run`                   | Starts the REPL.                                |
 | `./run --tokenize`        | Starts a REPL that prints tokens.               |
 | `./run --parse`           | Starts a REPL that prints parse trees.          |
+| `./run --help`            | Lists the options.                              |
 
 In the REPL, an entry continues on the next line (with a `...` prompt) while a `(`, `[`, or `{` is open. An empty line abandons the entry and reports its syntax error.
 
@@ -585,7 +587,7 @@ These are runtime errors (exit 70):
 - The first line is the header, and each name must be an identifier, else `Invalid column name 'first name'`. An empty file is `Missing header`.
 - An unquoted empty cell is `null`. A quoted empty cell `""` is the empty string.
 - Each column's type is inferred from its non-null cells: `Int` if every cell is an integer, else `Float` if every cell is a number, else `Bool` if every cell is `true` or `false`, else `Str`. So an ID column holding `105` and `A12` stays text.
-- The parser is hand-written, so the crate has no dependencies. It handles `"`-quoted cells containing `,`, `""`, and newlines, and `\n` or `\r\n` line endings. A trailing newline doesn't add a row.
+- The parser is hand-written, with no CSV crate. It handles `"`-quoted cells containing `,`, `""`, and newlines, and `\n` or `\r\n` line endings. A trailing newline doesn't add a row.
 - `write_csv(t, path)` writes the header and rows, `null` as an empty cell, and quotes a cell only when it holds `,`, `"`, or a newline, or is the empty string. It overwrites the file.
 - `write_json(t, path)` writes an array of objects, one per row, keys in column order, and overwrites the file. JSON has no `inf` or `NaN`, so those are written as `null`.
 - A file that can't be read or written is `Can't read 'x.csv'` or `Can't write 'x.csv'` (exit 70).

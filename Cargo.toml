@@ -8,6 +8,7 @@ name = "grizzly"
 path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
 
 [package.metadata.commitlint]
 user-hooks = true

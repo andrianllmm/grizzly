@@ -7,6 +7,7 @@
 use crate::evaluator::Interpreter;
 use crate::pipeline::Failure;
 use crate::stage::Stage;
+use clap::{ArgGroup, Parser};
 use std::process::exit;
 
 mod aggregate;
@@ -49,32 +50,60 @@ fn main() {
         .unwrap();
 }
 
-fn run() {
-    let args: Vec<String> = std::env::args().collect();
+/// Runs a Grizzly file, or starts a REPL when no file is given.
+#[derive(Parser)]
+#[command(version)]
+#[command(group = ArgGroup::new("mode").args(["tokenize", "parse", "eval", "cells"]))]
+struct Cli {
+    /// Stop after scanning and print the tokens
+    #[arg(long)]
+    tokenize: bool,
 
-    let flag = args.get(1).map(String::as_str);
+    /// Stop after parsing and print the syntax tree
+    #[arg(long)]
+    parse: bool,
 
-    match flag {
-        Some("--tokenize") => match args.get(2) {
-            Some(path) => run_file(path, Some(Stage::Tokenize)),
-            None => repl::run(Some(Stage::Tokenize)),
-        },
-        Some("--parse") => match args.get(2) {
-            Some(path) => run_file(path, Some(Stage::Parse)),
-            None => repl::run(Some(Stage::Parse)),
-        },
-        Some("--eval") => match args.get(2) {
-            Some(path) => run_file(path, Some(Stage::Eval)),
-            None => repl::run(Some(Stage::Eval)),
-        },
-        Some("--cells") => cells::run(),
-        Some(path) if !path.starts_with("--") => run_file(path, None),
-        // Until statements exist (Lab 4), the REPL prints each expression's value.
-        None => repl::run(Some(Stage::Eval)),
-        _ => {
-            eprintln!("Unknown usage");
-            exit(EX_USAGE);
+    /// Print the value of each expression
+    #[arg(long)]
+    eval: bool,
+
+    /// Run cells from stdin for the Jupyter kernel
+    #[arg(long, conflicts_with = "file")]
+    cells: bool,
+
+    /// Source file to run
+    file: Option<String>,
+}
+
+impl Cli {
+    fn stage(&self) -> Option<Stage> {
+        if self.tokenize {
+            Some(Stage::Tokenize)
+        } else if self.parse {
+            Some(Stage::Parse)
+        } else if self.eval {
+            Some(Stage::Eval)
+        } else {
+            None
         }
+    }
+}
+
+fn run() {
+    // Clap exits with 2 on bad usage; keep `sysexits.h` instead.
+    let cli = Cli::try_parse().unwrap_or_else(|e| {
+        let _ = e.print();
+        exit(if e.use_stderr() { EX_USAGE } else { 0 })
+    });
+
+    if cli.cells {
+        return cells::run();
+    }
+
+    match (&cli.file, cli.stage()) {
+        (Some(path), stage) => run_file(path, stage),
+        // Until statements exist (Lab 4), the REPL prints each expression's value.
+        (None, stage) => repl::run(stage.or(Some(Stage::Eval))),
     }
 }
 
