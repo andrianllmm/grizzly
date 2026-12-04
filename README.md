@@ -39,7 +39,7 @@ The work Grizzly targets is a sequence of steps over a table, and statements tha
 - Host language: Rust, stable channel (built with rustc 1.98.0), release profile
 - Version metadata: `rust-toolchain.toml`
 - Build: `./build.sh`, which produces `target/release/grizzly`
-- Dependencies: [`clap`](https://docs.rs/clap) for command-line arguments
+- Dependencies: [`clap`](https://docs.rs/clap) for command-line arguments, [`rustyline`](https://docs.rs/rustyline) for REPL line editing
 - Install: `cargo install --path .` puts `grizzly` on your PATH. Use it anywhere this README says `./run`.
 
 ## Running it
@@ -55,7 +55,7 @@ The work Grizzly targets is a sequence of steps over a table, and statements tha
 | `./run --parse`           | Starts a REPL that prints parse trees.          |
 | `./run --help`            | Lists the options.                              |
 
-In the REPL, an entry continues on the next line (with a `...` prompt) while a `(`, `[`, or `{` is open. An empty line abandons the entry and reports its syntax error.
+In the REPL, an entry continues on the next line (with a `...` prompt) while a `(`, `[`, or `{` is open. An empty line abandons the entry and reports its syntax error. Arrow keys edit the line and recall earlier entries (history lasts for the session), Ctrl-C drops the current entry, and Ctrl-D exits.
 
 Exit codes: 0 on success, 65 on a static error (lexical or syntax), 70 on a runtime error (type mismatch, division by zero, undefined name, arity mismatch). See [Errors and diagnostics](#errors-and-diagnostics) for the rest.
 

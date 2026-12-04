@@ -5,7 +5,8 @@ use crate::pipeline;
 use crate::scanner::Scanner;
 use crate::stage::Stage;
 use crate::token::TokenType;
-use std::io::{self, Write};
+use rustyline::DefaultEditor;
+use rustyline::error::ReadlineError;
 
 /// Shown when the REPL waits for a new entry.
 const PROMPT: &str = "> ";
@@ -19,8 +20,18 @@ const CONTINUATION_PROMPT: &str = "... ";
 pub fn run(stage: Option<Stage>) {
     // One interpreter for the whole session, so state survives across entries.
     let mut interpreter = Interpreter::new();
+    // Line editing and in-memory history (arrow keys, Ctrl-R).
+    let mut editor = match DefaultEditor::new() {
+        Ok(editor) => editor,
+        Err(e) => {
+            eprintln!("Error starting the REPL: {}", e);
+            return;
+        }
+    };
 
-    while let Some(entry) = read_entry() {
+    while let Some(entry) = read_entry(&mut editor) {
+        // Recall the whole entry, not each of its lines.
+        let _ = editor.add_history_entry(entry.trim_end());
         let _ = pipeline::run(&mut interpreter, &entry, stage);
     }
 }
@@ -28,8 +39,9 @@ pub fn run(stage: Option<Stage>) {
 /// Reads lines until they form a complete entry.
 ///
 /// An empty line or EOF ends an incomplete entry early, so running it
-/// reports the syntax error. Returns `None` on EOF at a fresh prompt.
-fn read_entry() -> Option<String> {
+/// reports the syntax error. Ctrl-C drops the entry and starts a new one.
+/// Returns `None` on EOF at a fresh prompt.
+fn read_entry(editor: &mut DefaultEditor) -> Option<String> {
     let mut entry = String::new();
 
     loop {
@@ -38,26 +50,26 @@ fn read_entry() -> Option<String> {
         } else {
             CONTINUATION_PROMPT
         };
-        print!("{}", prompt);
-        // Stdout is line-buffered and the prompt has no newline,
-        // so flush it before `read_line` blocks.
-        io::stdout().flush().unwrap();
 
-        // `read_line` appends, so the entry grows line by line.
-        let line_start = entry.len();
-        let bytes_read = match io::stdin().read_line(&mut entry) {
-            Ok(n) => n, // 0 = EOF (Ctrl-D); an empty line is still 1 (the newline)
+        let line = match editor.readline(prompt) {
+            Ok(line) => line,
+            Err(ReadlineError::Interrupted) => {
+                entry.clear();
+                continue;
+            }
+            // Ctrl-D: quit at a fresh prompt, else run what was typed.
+            Err(ReadlineError::Eof) if entry.is_empty() => return None,
+            Err(ReadlineError::Eof) => return Some(entry),
             Err(e) => {
                 eprintln!("Error reading input: {}", e);
                 return None;
             }
         };
-        if bytes_read == 0 && entry.is_empty() {
-            return None;
-        }
 
-        // A blank line (or EOF) gives up on an incomplete entry.
-        let gave_up = entry[line_start..].trim().is_empty();
+        // A blank line gives up on an incomplete entry.
+        let gave_up = line.trim().is_empty();
+        entry.push_str(&line);
+        entry.push('\n');
         if gave_up || is_complete(&entry) {
             return Some(entry);
         }
