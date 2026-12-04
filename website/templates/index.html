@@ -34,6 +34,14 @@
 
   <section>
     <div class="wrap">
+      <h2>Get started</h2>
+      <p class="section-lead">After installing, run a file or start the REPL. Or <a href="https://github.com/andrianllmm/grizzly#from-source">build from source</a>.</p>
+      <pre><code>{{ x.start | trim }}</code></pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
       <h2>Principles</h2>
       <div class="grid">
         {% for item in x.principles %}{{ <card title={item.title} text={item.text} /> }}{% endfor %}
@@ -69,13 +77,6 @@
       <div class="grid">
         {% for item in x.tools %}{{ <card title={item.title} text={item.text} /> }}{% endfor %}
       </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>Get started</h2>
-      <pre><code>{{ x.start | trim }}</code></pre>
     </div>
   </section>
 </main>
