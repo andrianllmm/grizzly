@@ -19,6 +19,11 @@ from ipykernel.kernelbase import Kernel
 # Ends each cell sent to `grizzly --cells`, and each part of its result.
 END = b"\0"
 
+# The binary that installed the kernel, from the kernel spec's argv, else
+# `grizzly` on PATH. Jupyter's PATH may predate the install, e.g. in an editor
+# that was already open.
+GRIZZLY = "grizzly"
+
 
 class GrizzlyKernel(Kernel):
     implementation = "grizzly"
@@ -32,11 +37,8 @@ class GrizzlyKernel(Kernel):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        # The binary that installed the kernel, else `grizzly` on PATH. Jupyter's
-        # PATH may predate the install, e.g. in an editor that was already open.
-        grizzly = os.environ.get("GRIZZLY", "grizzly")
         self.grizzly = subprocess.Popen(
-            [grizzly, "--cells"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            [GRIZZLY, "--cells"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
 
     def read_part(self):
@@ -80,10 +82,16 @@ def install(grizzly):
     from jupyter_client.kernelspec import KernelSpecManager
 
     spec = {
-        "argv": [sys.executable, os.path.abspath(__file__), "-f", "{connection_file}"],
+        "argv": [
+            sys.executable,
+            os.path.abspath(__file__),
+            "--grizzly",
+            grizzly,
+            "-f",
+            "{connection_file}",
+        ],
         "display_name": "Grizzly",
         "language": "grizzly",
-        "env": {"GRIZZLY": grizzly},
     }
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "kernel.json"), "w") as file:
@@ -97,5 +105,10 @@ if __name__ == "__main__":
         install(sys.argv[2])
     else:
         from ipykernel.kernelapp import IPKernelApp
+
+        # Not an ipykernel option, so it's taken out before ipykernel parses argv.
+        if sys.argv[1:2] == ["--grizzly"]:
+            GRIZZLY = sys.argv[2]
+            del sys.argv[1:3]
 
         IPKernelApp.launch_instance(kernel_class=GrizzlyKernel)
