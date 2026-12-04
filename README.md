@@ -6,6 +6,7 @@
     <a href="https://grizzly.andrianllmm.dev">Website</a> ·
     <a href="https://grizzly.andrianllmm.dev/docs/">Docs</a> ·
     <a href="https://grizzly.andrianllmm.dev/playground/">Playground</a> ·
+    <a href="https://grizzly.andrianllmm.dev/docs/#jupyter-kernel">Jupyter</a> ·
     <a href="https://marketplace.visualstudio.com/items?itemName=andrianllmm.grizzly">VS Code extension</a>
   </p>
 </div>
@@ -40,41 +41,81 @@ The work Grizzly targets is a sequence of steps over a table, and statements tha
 - Version metadata: `rust-toolchain.toml`
 - Build: `./build.sh`, which produces `target/release/grizzly`
 - Dependencies: [`clap`](https://docs.rs/clap) for command-line arguments, [`rustyline`](https://docs.rs/rustyline) for REPL line editing
-- Install: `cargo install --path .` puts `grizzly` on your PATH. Use it anywhere this README says `./run`.
+
+## Installation
+
+The installers put `grizzly` in `~/.grizzly/bin` and add it to your PATH. Open a new terminal afterward, then check with `grizzly --version`. Binaries for each release are also on [GitHub Releases](https://github.com/andrianllmm/grizzly/releases).
+
+### macOS and Linux
+
+```sh
+curl -fsSL https://grizzly.andrianllmm.dev/install.sh | sh
+```
+
+### Windows
+
+In PowerShell:
+
+```powershell
+irm https://grizzly.andrianllmm.dev/install.ps1 | iex
+```
+
+### From source
+
+Needs [Rust](https://rustup.rs).
+
+```sh
+git clone https://github.com/andrianllmm/grizzly.git
+cd grizzly
+cargo install --path .
+```
+
+To skip installing, run `./build.sh`, then use `./run` in place of `grizzly`.
+
+### Jupyter kernel
+
+Needs `grizzly` installed and [Jupyter](https://jupyter.org/install).
+
+```sh
+grizzly --install-kernel
+```
 
 ## Running it
 
-| Command                   | What it does                                    |
-| ------------------------- | ----------------------------------------------- |
-| `./run <file>`            | Runs a program.                                 |
-| `./run --tokenize <file>` | Prints the token stream.                        |
-| `./run --parse <file>`    | Prints the parse tree.                          |
-| `./run --eval <file>`     | Evaluates each expression and prints its value. |
-| `./run`                   | Starts the REPL.                                |
-| `./run --tokenize`        | Starts a REPL that prints tokens.               |
-| `./run --parse`           | Starts a REPL that prints parse trees.          |
-| `./run --help`            | Lists the options.                              |
+### CLI
 
-In the REPL, an entry continues on the next line (with a `...` prompt) while a `(`, `[`, or `{` is open. An empty line abandons the entry and reports its syntax error. Arrow keys edit the line and recall earlier entries (history lasts for the session), Ctrl-C drops the current entry, and Ctrl-D exits.
+| Command                     | What it does                                    |
+| --------------------------- | ----------------------------------------------- |
+| `grizzly <file>`            | Runs a program.                                 |
+| `grizzly --tokenize <file>` | Prints the token stream.                        |
+| `grizzly --parse <file>`    | Prints the parse tree.                          |
+| `grizzly --eval <file>`     | Evaluates each expression and prints its value. |
+| `grizzly --install-kernel`  | Sets up the [Jupyter kernel](#jupyter).         |
+| `grizzly --help`            | Lists the options.                              |
 
 Exit codes: 0 on success, 65 on a static error (lexical or syntax), 70 on a runtime error (type mismatch, division by zero, undefined name, arity mismatch). See [Errors and diagnostics](#errors-and-diagnostics) for the rest.
 
+### REPL
+
+| Command              | What it does                           |
+| -------------------- | -------------------------------------- |
+| `grizzly`            | Starts the REPL.                       |
+| `grizzly --tokenize` | Starts a REPL that prints tokens.      |
+| `grizzly --parse`    | Starts a REPL that prints parse trees. |
+
+An entry continues on the next line (with a `...` prompt) while a `(`, `[`, or `{` is open. An empty line abandons the entry and reports its syntax error. Arrow keys edit the line and recall earlier entries (history lasts for the session), Ctrl-C drops the current entry, and Ctrl-D exits.
+
 ### Jupyter
 
-Install `grizzly` on your PATH, then register the kernel once (needs Jupyter):
+After [installing the kernel](#jupyter-kernel), pick the "Grizzly" kernel in JupyterLab. Cells share one interpreter and echo each expression's value, like the REPL. The kernel is a [wrapper kernel](https://jupyter-client.readthedocs.io/en/latest/wrapperkernels.html) that runs cells with `grizzly --cells`.
 
-```sh
-cargo install --path .
-python3 editors/jupyter/grizzly_kernel.py install
-```
+### Editor support
 
-Pick the "Grizzly" kernel in JupyterLab. Cells share one interpreter and echo each expression's value, like the REPL. The kernel is a [wrapper kernel](https://jupyter-client.readthedocs.io/en/latest/wrapperkernels.html) that runs cells with `grizzly --cells`.
+[VS Code extension](https://marketplace.visualstudio.com/items?itemName=andrianllmm.grizzly) ([source](editors/vscode)) for syntax highlighting.
 
 ## File extension
 
 `.griz`
-
-Editor support: [VS Code extension](https://marketplace.visualstudio.com/items?itemName=andrianllmm.grizzly) ([source](editors/vscode)).
 
 ## Lexical structure
 
@@ -164,7 +205,7 @@ Because of this rewrite, interpolation calls whatever `to_string` is bound to. A
 
 ## Token output format
 
-`./run --tokenize` on `total = 1.5 |> f("hi\n");` prints:
+`grizzly --tokenize` on `total = 1.5 |> f("hi\n");` prints:
 
 ```
 Token(type=IDENTIFIER, lexeme=total, literal=, line=1)
@@ -778,7 +819,7 @@ python3 run_tests.py tests/lab1
 
 ## Sample code
 
-Each program runs on its own with `./run <file>`.
+Each program runs on its own with `grizzly <file>`.
 
 ### Values, operators, strings
 
@@ -1013,12 +1054,12 @@ Longer programs live in [`examples/`](examples). Each has a notebook of the same
 | [`running-total.griz`](examples/running-total.griz) | Totals a shopping trip with nested blocks                                        | assignment, block scope                                      |
 
 ```sh
-./run examples/gradebook.griz
-./run examples/inventory.griz
-./run examples/running-total.griz
+grizzly examples/gradebook.griz
+grizzly examples/inventory.griz
+grizzly examples/running-total.griz
 ```
 
-For a notebook, set up the [Jupyter](#jupyter) kernel, open e.g. `examples/gradebook.ipynb` in JupyterLab, and pick the "Grizzly" kernel.
+For a notebook, set up the [Jupyter kernel](#jupyter-kernel), open e.g. `examples/gradebook.ipynb` in JupyterLab, and pick the "Grizzly" kernel.
 
 The examples follow one style so code reads in the order it runs:
 
