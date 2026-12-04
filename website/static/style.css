@@ -256,12 +256,22 @@ section h2 + .grid, section h2 + pre { margin-top: 24px; }
 .compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .compare + .compare { margin-top: 24px; }
 /* With tabs, panels share one grid cell, so switching never changes the height. */
-.compare-panels.tabbed { display: grid; }
-.compare-panels.tabbed > .compare { grid-area: 1 / 1; margin: 0; }
-.compare-panels.tabbed > .compare.inactive { visibility: hidden; }
+.tabbed { display: grid; }
+.tabbed > * { grid-area: 1 / 1; margin: 0; }
+.tabbed > .inactive { visibility: hidden; }
 .compare > div { display: flex; flex-direction: column; min-width: 0; }
 .compare pre { flex: 1; font-size: 13px; }
 .compare h3 { font: 600 12px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+
+/* Install: Copy sits at the right end of the tab row, leaving the command the full width. */
+.install { position: relative; margin-top: 28px; max-width: 560px; }
+.install .tabs { margin-bottom: 8px; }
+.install .tabs button { font-size: 13px; padding: 6px 12px; }
+.install-panels:not(.tabbed) > * + * { margin-top: 8px; }
+.install pre { position: static; padding: 12px 14px; }
+.install code { font-size: 13px; }
+.install code::before { content: attr(data-prompt) " "; color: var(--muted); user-select: none; }
+.install .code-actions { opacity: 1; top: 6px; right: 0; }
 
 /* Code actions */
 .code-actions { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s; }

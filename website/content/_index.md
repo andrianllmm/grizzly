@@ -37,8 +37,12 @@ tools = [
   { title = "Playground", text = "The interpreter in your browser via WebAssembly. [Open](@/playground.md)" },
 ]
 
-install = """
-curl -fsSL https://grizzly.andrianllmm.dev/install.sh | sh
+install = [
+  { os = "macOS / Linux", id = "unix", prompt = "$", cmd = "curl -fsSL https://grizzly.andrianllmm.dev/install.sh | sh" },
+  { os = "Windows", id = "windows", prompt = ">", cmd = "irm https://grizzly.andrianllmm.dev/install.ps1 | iex" },
+]
+
+start = """
 grizzly pipeline.griz   # run a file
 grizzly                 # start the REPL"""
 +++

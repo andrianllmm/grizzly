@@ -1,4 +1,4 @@
-// Page behavior shared by every page: code block actions and comparison tabs.
+// Page behavior shared by every page: code block actions and tabs.
 
 // Code travels to the playground in the URL hash, as URL-safe base64 of its UTF-8.
 function encodeCode(text) {
@@ -80,6 +80,11 @@ function setUpTabs() {
   }
 }
 
+// Windows visitors see the PowerShell install command first.
+function pickInstallTab() {
+  if (/Windows/.test(navigator.userAgent)) document.querySelector('[aria-controls="install-windows"]')?.click();
+}
+
 // Wide tables scroll inside their own box instead of widening the page.
 function wrapTables() {
   for (const table of document.querySelectorAll(".prose table")) {
@@ -123,6 +128,7 @@ addEventListener("DOMContentLoaded", () => {
   setUpLogo();
   addCodeActions();
   setUpTabs();
+  pickInstallTab();
   wrapTables();
   setUpToc();
 });

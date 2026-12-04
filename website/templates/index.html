@@ -14,6 +14,14 @@
           <a class="btn primary" href="{{ get_url(path='@/playground.md') }}">Try the playground</a>
           <a class="btn" href="{{ get_url(path='@/docs.md') }}">Read the docs</a>
         </div>
+        <div class="install">
+          <div class="tabs" role="tablist" aria-label="Install" hidden>
+            {% for i in x.install %}<button role="tab" aria-controls="install-{{ i.id }}">{{ i.os }}</button>{% endfor %}
+          </div>
+          <div class="install-panels">
+            {% for i in x.install %}<pre id="install-{{ i.id }}" role="tabpanel" aria-label="{{ i.os }}"><code data-prompt="{{ i.prompt }}">{{ i.cmd }}</code></pre>{% endfor %}
+          </div>
+        </div>
       </div>
       <div class="window">
         <div class="window-bar"><span></span><span></span><span></span><em>pipeline.griz</em></div>
@@ -67,7 +75,7 @@
   <section>
     <div class="wrap">
       <h2>Get started</h2>
-      <pre><code>{{ x.install | trim }}</code></pre>
+      <pre><code>{{ x.start | trim }}</code></pre>
     </div>
   </section>
 </main>
