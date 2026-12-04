@@ -4,8 +4,8 @@ A wrapper kernel: ipykernel speaks the Jupyter protocol, and each cell runs on
 one `grizzly --cells` process, so bindings survive across cells like in the REPL.
 See https://jupyter-client.readthedocs.io/en/latest/wrapperkernels.html
 
-    grizzly --install-kernel            # copies this file to ~/.grizzly, then runs:
-    python3 grizzly_kernel.py install   # registers the kernel with Jupyter
+    grizzly --install-kernel                    # copies this file to ~/.grizzly, then runs:
+    python3 grizzly_kernel.py install GRIZZLY   # registers the kernel with Jupyter
 """
 
 import json
@@ -32,9 +32,11 @@ class GrizzlyKernel(Kernel):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        # `grizzly` must be on PATH, e.g. after `cargo install --path .`.
+        # The binary that installed the kernel, else `grizzly` on PATH. Jupyter's
+        # PATH may predate the install, e.g. in an editor that was already open.
+        grizzly = os.environ.get("GRIZZLY", "grizzly")
         self.grizzly = subprocess.Popen(
-            ["grizzly", "--cells"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+            [grizzly, "--cells"], stdin=subprocess.PIPE, stdout=subprocess.PIPE
         )
 
     def read_part(self):
@@ -73,14 +75,15 @@ class GrizzlyKernel(Kernel):
         return {"status": "ok", "restart": restart}
 
 
-def install():
-    """Registers this kernel for the current user, run with this Python."""
+def install(grizzly):
+    """Registers this kernel for the current user, run with this Python and `grizzly`."""
     from jupyter_client.kernelspec import KernelSpecManager
 
     spec = {
         "argv": [sys.executable, os.path.abspath(__file__), "-f", "{connection_file}"],
         "display_name": "Grizzly",
         "language": "grizzly",
+        "env": {"GRIZZLY": grizzly},
     }
     with tempfile.TemporaryDirectory() as folder:
         with open(os.path.join(folder, "kernel.json"), "w") as file:
@@ -90,8 +93,8 @@ def install():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["install"]:
-        install()
+    if sys.argv[1:2] == ["install"] and len(sys.argv) == 3:
+        install(sys.argv[2])
     else:
         from ipykernel.kernelapp import IPKernelApp
 
