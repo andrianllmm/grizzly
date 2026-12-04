@@ -38,7 +38,7 @@ tools = [
 ]
 
 install = """
-cargo install --git https://github.com/andrianllmm/grizzly
+curl -fsSL https://grizzly.andrianllmm.dev/install.sh | sh
 grizzly pipeline.griz   # run a file
 grizzly                 # start the REPL"""
 +++
